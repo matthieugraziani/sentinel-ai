@@ -184,6 +184,54 @@ class TestInformationDisclosure:
         assert found
 
 
+
+# ---------------------------------------------------------------------------
+# 2b. Error and secret disclosure
+# ---------------------------------------------------------------------------
+
+class TestErrorAndSecretDisclosure:
+    @resp_lib.activate
+    def test_database_error_signature_detected(self):
+        body = "<html>You have an error in your SQL syntax near SELECT</html>"
+        resp_lib.add(
+            resp_lib.GET, "https://example.com",
+            headers=_minimal_headers(), body=body, status=500,
+        )
+        _mock_sensitive_paths()
+        result = scan("https://example.com")
+        found = [f for f in result.findings if f.title == "Database error details exposed"]
+        assert found
+        assert found[0].severity == "medium"
+
+    @resp_lib.activate
+    def test_aws_key_marker_detected_without_leaking_value(self):
+        secret = "AKIAIOSFODNN7EXAMPLE"
+        resp_lib.add(
+            resp_lib.GET, "https://example.com",
+            headers=_minimal_headers(), body=f"<html>config: {secret}</html>", status=200,
+        )
+        _mock_sensitive_paths()
+        result = scan("https://example.com")
+        found = [f for f in result.findings if f.title == "Potential secret material exposed in response"]
+        assert found
+        assert found[0].severity == "high"
+        assert secret not in found[0].evidence
+
+    @resp_lib.activate
+    def test_private_key_marker_is_critical_and_redacted(self):
+        marker = "-----BEGIN RSA PRIVATE KEY-----"
+        resp_lib.add(
+            resp_lib.GET, "https://example.com",
+            headers=_minimal_headers(), body=f"<pre>{marker}</pre>", status=200,
+        )
+        _mock_sensitive_paths()
+        result = scan("https://example.com")
+        found = [f for f in result.findings if f.title == "Potential secret material exposed in response"]
+        assert found
+        assert found[0].severity == "critical"
+        assert marker not in found[0].evidence
+
+
 # ---------------------------------------------------------------------------
 # 3. HTTPS / TLS
 # ---------------------------------------------------------------------------
