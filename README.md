@@ -55,7 +55,9 @@ $ python cli/run.py https://target.com
 |---|---|
 | **Header analysis** | HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy |
 | **Information disclosure** | Server, X-Powered-By, stack traces, database errors, debug pages |
-| **Secret exposure detection** | Detects high-confidence AWS/GitHub credential markers and private-key headers; secret values are redacted from evidence |\n| **HTTPS enforcement** | Detects missing redirects from HTTP |
+| **Secret exposure detection** | Detects high-confidence AWS/GitHub credential markers and private-key headers; secret values are redacted from evidence |
+| **Injection signals** | Detects database error disclosure and potentially unescaped reflection of special-character query parameters; heuristic only, no payload injection |
+| **HTTPS enforcement** | Detects missing redirects from HTTP |
 | **OWASP mapping** | Every finding tagged with its Top-10 (2021) category |
 | **Risk scoring** | Weighted 0–100 score + letter grade (A–F) |
 | **AI analysis** | Attack narrative, top priority, remediation plan (mock or Claude) |

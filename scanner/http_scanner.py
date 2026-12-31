@@ -881,6 +881,43 @@ def _check_error_and_secret_disclosure(body: str) -> list[Finding]:
     return findings
 
 
+def _check_reflected_input(url: str, body: str) -> list[Finding]:
+    """Flag potentially unsafe reflection of special-character query values.
+
+    This is a passive heuristic: it never submits payloads and does not claim
+    exploitability. Only values already present in the scanned URL are checked.
+    """
+    if not body:
+        return []
+
+    parsed = urlparse(url)
+    findings: list[Finding] = []
+    for name, values in parse_qs(parsed.query, keep_blank_values=False).items():
+        if _SENSITIVE_PARAMS.search(name):
+            continue
+        for value in values:
+            if len(value) < 3 or not re.search(r"[<>\"'&]", value):
+                continue
+            if value in body:
+                findings.append(Finding(
+                    owasp_id="A03:2021",
+                    title="Potentially unescaped reflected input (XSS signal)",
+                    severity="medium",
+                    description=(
+                        "A query parameter containing HTML-significant characters "
+                        "appears verbatim in the response. This may indicate missing "
+                        "output encoding, but does not prove executable XSS."
+                    ),
+                    evidence=f"Query parameter '{name}' is reflected verbatim; value omitted.",
+                    remediation=(
+                        "Apply context-aware output encoding (HTML text, attribute, "
+                        "JavaScript, or URL context) and validate input server-side."
+                    ),
+                ))
+                break
+    return findings
+
+
 # ---------------------------------------------------------------------------
 # Public scanner function
 # ---------------------------------------------------------------------------
@@ -937,6 +974,7 @@ def scan(url: str, timeout: int = 10, allow_private: bool = False) -> ScanResult
         # Body checks
         result.findings += _check_html_body(body, url)
         result.findings += _check_error_and_secret_disclosure(body)
+        result.findings += _check_reflected_input(url, body)
         result.findings += _check_mixed_content(body, url)
 
         # Active follow-up requests
