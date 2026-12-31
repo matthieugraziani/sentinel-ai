@@ -1155,14 +1155,16 @@ def scan(
                 session=session,
             )
 
-    except SSLError as exc:
-        result.error = f"SSL error: {exc}"
-    except requests.exceptions.ConnectionError as exc:
-        result.error = f"Connection error: {exc}"
+    except SSLError:
+        # Exception messages may embed the full request URL, including secrets
+        # in query parameters. Keep exported errors deliberately generic.
+        result.error = "TLS request failed; certificate or handshake validation was unsuccessful."
+    except requests.exceptions.ConnectionError:
+        result.error = "Connection failed while contacting the target."
     except requests.exceptions.Timeout:
-        result.error = f"Request timed out after {timeout}s"
+        result.error = f"Request timed out after {timeout}s."
     except requests.exceptions.RequestException as exc:
-        result.error = f"Request error: {exc}"
+        result.error = f"HTTP request failed ({type(exc).__name__})."
 
     session.close()
     return result
