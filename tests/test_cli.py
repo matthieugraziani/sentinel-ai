@@ -1,9 +1,8 @@
 """Tests for the command-line CI severity gate."""
 
 from cli.run import _has_failure_severity, _to_dict
-from scanner.http_scanner import ScanResult
+from scanner.http_scanner import Finding, ScanResult
 from scanner.owasp_scorer import build_report
-from scanner.http_scanner import Finding
 
 
 def test_severity_gate_is_disabled_by_default() -> None:
