@@ -132,16 +132,16 @@ def _print_report(result, report, analysis=None) -> None:
 
     if analysis:
         _section("AI ANALYSIS")
-        src_label = _c(f"[source: {analysis.source}]", _C["grey"])
+        src_label = _c(f"[source: {sanitize_report_text(analysis.source)}]", _C["grey"])
         print(f"  {_C['bold']}Executive Summary{_C['reset']}  {src_label}")
-        print(f"  {analysis.executive_summary}\n")
+        print(f"  {sanitize_report_text(analysis.executive_summary)}\n")
         print(f"  {_C['bold']}Top Priority{_C['reset']}")
         print(f"  {_c(analysis.top_priority, _C['red'])}\n")
         print(f"  {_C['bold']}Attack Narrative{_C['reset']}")
-        print(f"  {analysis.attack_narrative}\n")
+        print(f"  {sanitize_report_text(analysis.attack_narrative)}\n")
         print(f"  {_C['bold']}Remediation Plan{_C['reset']}")
         for step in analysis.remediation_plan:
-            print(f"  {_C['green']}▸{_C['reset']} {step}")
+            print(f"  {_C['green']}▸{_C['reset']} {sanitize_report_text(step)}")
 
     print()
 
