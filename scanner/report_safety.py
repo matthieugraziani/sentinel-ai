@@ -5,13 +5,13 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 
 _SENSITIVE = re.compile(
-    r"(?i)\\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api[ _-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:id)?|aws_secret_access_key)\\s*[:=]\\s*([^\\s,;]+)"
+    r"(?i)\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api[ _-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:id)?|aws_secret_access_key)\s*[:=]\s*([^\s,;]+)"
 )
-_BEARER = re.compile(r"(?i)\\b(Bearer|Basic)\\s+[A-Za-z0-9._~+/=-]+")
-_GITHUB = re.compile(r"\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\\b")
-_AWS = re.compile(r"\\bAKIA[0-9A-Z]{16}\\b")
-_JWT = re.compile(r"\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b")
-_URL = re.compile(r"https?://[^\\s<>\\\"']+", re.IGNORECASE)
+_BEARER = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+")
+_GITHUB = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b")
+_AWS = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
+_JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")
+_URL = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 
 
 def safe_report_url(url: str) -> str:
@@ -27,8 +27,8 @@ def safe_report_url(url: str) -> str:
 def sanitize_report_text(value: object) -> str:
     """Redact common credentials and sensitive URL components in untrusted text."""
     text = str(value if value is not None else "")
-    text = _BEARER.sub(r"\\1 [REDACTED]", text)
-    text = _SENSITIVE.sub(r"\\1=[REDACTED]", text)
+    text = _BEARER.sub(r"\1 [REDACTED]", text)
+    text = _SENSITIVE.sub(r"\1=[REDACTED]", text)
     text = _GITHUB.sub("[REDACTED TOKEN]", text)
     text = _AWS.sub("[REDACTED AWS KEY]", text)
     text = _JWT.sub("[REDACTED JWT]", text)
