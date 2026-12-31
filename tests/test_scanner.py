@@ -410,6 +410,27 @@ class TestCookies:
 
         assert not cookie_findings
 
+    @resp_lib.activate
+    def test_cookie_values_are_redacted_from_all_finding_evidence(self):
+        secret = "session-super-secret-value"
+        h = {
+            **_secure_headers(),
+            "Set-Cookie": f"session={secret}; Path=/; SameSite=None",
+        }
+        resp_lib.add(resp_lib.GET, "https://example.com", headers=h, status=200)
+        _mock_sensitive_paths()
+
+        result = scan("https://example.com")
+        cookie_findings = [
+            finding for finding in result.findings
+            if finding.title.startswith("Cookie 'session'")
+        ]
+
+        assert cookie_findings
+        assert all(secret not in finding.evidence for finding in cookie_findings)
+        assert all("session=<redacted>" in finding.evidence for finding in cookie_findings)
+        assert all("samesite" in finding.evidence for finding in cookie_findings)
+
 
 # ---------------------------------------------------------------------------
 # 6. HTML body checks
