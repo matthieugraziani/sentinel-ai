@@ -56,3 +56,35 @@ def test_claude_import_failure_falls_back_to_mock(monkeypatch):
     analysis = analyse(result, build_report(result))
 
     assert analysis.source == "mock"
+
+
+
+def test_claude_runtime_failure_falls_back_to_mock(monkeypatch, capsys):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "do-not-print-this")
+    monkeypatch.setattr(
+        "ai.analyser._claude_analysis",
+        lambda result, report: (_ for _ in ()).throw(RuntimeError("request failed")),
+    )
+    result = ScanResult(url="https://example.com")
+
+    analysis = analyse(result, build_report(result))
+
+    assert analysis.source == "mock"
+    assert "RuntimeError" in capsys.readouterr().out
+    assert "do-not-print-this" not in capsys.readouterr().out
+
+
+def test_claude_invalid_json_schema_falls_back_to_mock(monkeypatch, capsys):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(
+        "ai.analyser._claude_analysis",
+        lambda result, report: (_ for _ in ()).throw(
+            ValueError("Claude response contains an invalid remediation plan.")
+        ),
+    )
+    result = ScanResult(url="https://example.com")
+
+    analysis = analyse(result, build_report(result))
+
+    assert analysis.source == "mock"
+    assert "ValueError" in capsys.readouterr().out
