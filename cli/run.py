@@ -57,6 +57,17 @@ GRADE_COLOR = {
 def _c(text: str, color: str) -> str:
     return f"{color}{text}{_C['reset']}"
 
+def _has_failure_severity(findings, threshold: str | None) -> bool:
+    """Return whether findings meet or exceed a CI failure threshold."""
+    if threshold is None:
+        return False
+    threshold_index = SEVERITY_ORDER.index(threshold)
+    return any(
+        f.severity in SEVERITY_ORDER
+        and SEVERITY_ORDER.index(f.severity) <= threshold_index
+        for f in findings
+    )
+
 
 def _banner() -> None:
     print(f"""
@@ -182,6 +193,10 @@ def main() -> None:
     parser.add_argument("--html", metavar="FILE", help="Save a standalone interactive HTML report")
     parser.add_argument("--no-ai", action="store_true", help="Skip AI analysis step")
     parser.add_argument(
+        "--fail-on", choices=SEVERITY_ORDER, metavar="SEVERITY",
+        help="Exit with status 1 when a finding at this severity or higher is detected (CI gate)",
+    )
+    parser.add_argument(
         "--allow-private",
         action="store_true",
         help="Allow private/local targets (only for systems you own or are authorized to test)",
@@ -257,6 +272,9 @@ def main() -> None:
         path.write_text(render_html(result, report, analysis), encoding="utf-8")
         print(f"  {_c('✓', _C['green'])} HTML report saved to {path}\n")
 
+    if _has_failure_severity(result.findings, args.fail_on):
+        print(f"  {_c('CI severity gate triggered: ' + args.fail_on, _C['red'])}\\n")
+        sys.exit(1)
     sys.exit(1 if result.error else 0)
 
 
