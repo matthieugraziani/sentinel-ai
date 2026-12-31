@@ -40,6 +40,17 @@ class TestTargetValidation:
         assert result.error is not None
         assert "non-public IP" in result.error
 
+    def test_rejects_hostname_resolving_to_private_ip(self, monkeypatch):
+        monkeypatch.setattr(
+            "scanner.http_scanner.socket.getaddrinfo",
+            lambda *args, **kwargs: [
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.8", 80))
+            ],
+        )
+        result = scan("http://private.example")
+        assert result.error is not None
+        assert "10.0.0.8" in result.error
+
     def test_rejects_unsupported_scheme(self):
         result = scan("file:///etc/passwd")
         assert result.error is not None
