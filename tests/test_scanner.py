@@ -66,6 +66,36 @@ class TestTargetValidation:
         assert result.error == "Timeout must be greater than zero."
 
 
+class TestResponseSizeLimit:
+    @resp_lib.activate
+    def test_large_response_body_is_truncated(self):
+        body = "A" * (2 * 1024 * 1024) + "Traceback (most recent call last)"
+        resp_lib.add(
+            resp_lib.GET,
+            "https://example.com",
+            headers=_secure_headers(),
+            body=body,
+            status=200,
+        )
+        result = scan("https://example.com", profile="passive")
+        assert any(f.title == "Response body analysis truncated" for f in result.findings)
+        assert not any("Traceback" in f.title for f in result.findings)
+
+    @resp_lib.activate
+    def test_small_response_body_is_analyzed_normally(self):
+        body = "Traceback (most recent call last)"
+        resp_lib.add(
+            resp_lib.GET,
+            "https://example.com",
+            headers=_secure_headers(),
+            body=body,
+            status=200,
+        )
+        result = scan("https://example.com", profile="passive")
+        assert any("Traceback" in f.title for f in result.findings)
+        assert not any(f.title == "Response body analysis truncated" for f in result.findings)
+
+
 class TestRedirectSafety:
     @resp_lib.activate
     def test_does_not_follow_redirects(self):
