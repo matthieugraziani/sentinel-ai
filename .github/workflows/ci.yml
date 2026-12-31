@@ -35,6 +35,11 @@ jobs:
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
 
+      - name: Verify installable package and CLI entry point
+        run: |
+          pip install .
+          sentinelai --help
+
       - name: Lint with ruff
         run: ruff check .
 

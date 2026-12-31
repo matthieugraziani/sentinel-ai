@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "sentinelai"
 version = "0.1.0"
@@ -33,3 +37,7 @@ ignore = ["E501", "B008", "SIM117"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--tb=short -q"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ai*", "cli*", "scanner*"]
