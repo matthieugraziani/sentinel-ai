@@ -92,7 +92,7 @@ class TestResponseSizeLimit:
             status=200,
         )
         result = scan("https://example.com", profile="passive")
-        assert any("Traceback" in f.title for f in result.findings)
+        assert any("Python traceback" in f.title for f in result.findings)
         assert not any(f.title == "Response body analysis truncated" for f in result.findings)
 
 
