@@ -731,13 +731,15 @@ SENSITIVE_PATHS = [
 ]
 
 
-def _check_sensitive_paths(base_url: str, timeout: int) -> list[Finding]:
+def _check_sensitive_paths(
+    base_url: str, timeout: int, limit: int = len(SENSITIVE_PATHS)
+) -> list[Finding]:
     parsed = urlparse(base_url)
     base = f"{parsed.scheme}://{parsed.netloc}"
     findings = []
     session = requests.Session()
     session.headers["User-Agent"] = "SentinelAI/1.0"
-    for path, owasp_id, severity, title, description, remediation in SENSITIVE_PATHS:
+    for path, owasp_id, severity, title, description, remediation in SENSITIVE_PATHS[:limit]:
         try:
             r = session.get(base + path, timeout=timeout, allow_redirects=False)
             if r.status_code in (200, 206):
@@ -922,12 +924,25 @@ def _check_reflected_input(url: str, body: str) -> list[Finding]:
 # Public scanner function
 # ---------------------------------------------------------------------------
 
-def scan(url: str, timeout: int = 10, allow_private: bool = False) -> ScanResult:
+def scan(
+    url: str,
+    timeout: int = 10,
+    allow_private: bool = False,
+    profile: str = "standard",
+    max_path_probes: int = 10,
+) -> ScanResult:
     """
     Perform a passive HTTP security scan against *url*.
     Returns a :class:`ScanResult` with all findings populated.
     """
     result = ScanResult(url=url)
+
+    if profile not in {"passive", "standard"}:
+        result.error = "Profile must be either 'passive' or 'standard'."
+        return result
+    if not isinstance(max_path_probes, int) or not 0 <= max_path_probes <= len(SENSITIVE_PATHS):
+        result.error = f"max_path_probes must be between 0 and {len(SENSITIVE_PATHS)}."
+        return result
 
     try:
         _validate_target(url, allow_private=allow_private)
@@ -977,9 +992,10 @@ def scan(url: str, timeout: int = 10, allow_private: bool = False) -> ScanResult
         result.findings += _check_reflected_input(url, body)
         result.findings += _check_mixed_content(body, url)
 
-        # Active follow-up requests
-        result.findings += _check_http_methods(url, timeout)
-        result.findings += _check_sensitive_paths(url, timeout)
+        # Optional follow-up requests are bounded and disabled in passive mode.
+        if profile == "standard":
+            result.findings += _check_http_methods(url, timeout)
+            result.findings += _check_sensitive_paths(url, timeout, limit=max_path_probes)
 
     except SSLError as exc:
         result.error = f"SSL error: {exc}"

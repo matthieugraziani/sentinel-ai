@@ -64,6 +64,8 @@ $ python cli/run.py https://target.com
 | **JSON output** | Machine-readable reports via `--output report.json` |
 | **SARIF output** | SARIF 2.1.0 reports for GitHub Code Scanning via `--sarif report.sarif` |
 | **HTML report** | Standalone interactive report with severity filters, search, OWASP categories and optional AI analysis via `--html report.html` |
+| **Scan profiles** | `passive` disables follow-up probes; `standard` enables bounded OPTIONS/TRACE and sensitive-path checks |
+| **Request budget** | Limit sensitive-path GET probes per run with `--max-path-probes` (0-10) |
 | **CI-ready** | GitHub Actions workflow included |
 
 ---
@@ -92,6 +94,12 @@ python cli/run.py https://example.com --html report.html
 
 # Skip AI step
 python cli/run.py https://example.com --no-ai
+
+# Passive profile: one target GET, no OPTIONS/TRACE or path probes
+python cli/run.py https://example.com --profile passive --no-ai
+
+# Standard profile with at most 3 sensitive-path GET probes
+python cli/run.py https://example.com --profile standard --max-path-probes 3 --no-ai
 ```
 
 ### Enable real AI analysis (optional)
@@ -107,7 +115,7 @@ python cli/run.py https://example.com
 ## CLI reference
 
 ```
-usage: sentinelai [-h] [--output FILE] [--sarif FILE] [--html FILE] [--no-ai] [--allow-private] [--timeout N] url
+usage: sentinelai [-h] [--output FILE] [--sarif FILE] [--html FILE] [--no-ai] [--allow-private] [--timeout N] [--profile {passive,standard}] [--max-path-probes N] url
 
 positional arguments:
   url             Target URL to scan (e.g. https://example.com)
@@ -118,6 +126,8 @@ options:
   --html FILE     Save a standalone interactive HTML report to FILE
   --no-ai         Skip AI analysis step
   --timeout N     HTTP timeout in seconds (default: 10)
+  --profile       passive disables follow-up probes; standard enables them (default)
+  --max-path-probes N  Maximum sensitive-path GET probes in standard profile (0-10)
   --allow-private Allow private/local targets (authorized testing only)
 ```
 
@@ -205,7 +215,7 @@ ruff check .
 ## Roadmap
 
 - [x] HTML report output
-- [ ] Configurable scan scope and per-run request budgets
+- [x] Configurable scan profiles and per-run path-probe budgets
 - [ ] Authenticated scan profiles for authorized test environments
 - [ ] Reproducible benchmark corpus and regression fixtures
 - [ ] Docker image
@@ -214,7 +224,7 @@ ruff check .
 
 ## Ethical use
 
-SentinelAI performs non-destructive HTTP checks, including a limited set of GET/OPTIONS/TRACE probes. It does not exploit vulnerabilities. By default, targets resolving to private, loopback, link-local, or otherwise non-public IP addresses are rejected, and HTTP redirects are not followed. Use `--allow-private` only when testing systems you own or are explicitly authorized to assess. The IP check is defense in depth and does not fully prevent DNS-rebinding or compromised-resolver scenarios; use network egress controls in untrusted environments. Only scan targets you own or have explicit permission to test. Unauthorized scanning may violate applicable law.
+SentinelAI supports two scan profiles. `passive` performs the initial target GET and analyzes its response without OPTIONS, TRACE, or sensitive-path follow-up requests. `standard` (the default, preserving previous behavior) also performs up to two HTTP-method checks and up to 10 sensitive-path GET probes; use `--max-path-probes 0-10` to reduce that path-probe budget. All probes are non-destructive and redirects are not followed. It does not exploit vulnerabilities. By default, targets resolving to private, loopback, link-local, or otherwise non-public IP addresses are rejected, and HTTP redirects are not followed. Use `--allow-private` only when testing systems you own or are explicitly authorized to assess. The IP check is defense in depth and does not fully prevent DNS-rebinding or compromised-resolver scenarios; use network egress controls in untrusted environments. Only scan targets you own or have explicit permission to test. Unauthorized scanning may violate applicable law.
 
 ---
 

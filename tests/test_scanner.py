@@ -602,3 +602,53 @@ class TestBuildReport:
         assert r.breakdown["high"] == 1
         assert r.breakdown["medium"] == 2
         assert r.breakdown["low"] == 1
+
+
+class TestScanProfiles:
+    @resp_lib.activate
+    def test_passive_profile_makes_no_follow_up_http_requests(self):
+        resp_lib.add(
+            resp_lib.GET,
+            "https://example.com",
+            headers=_secure_headers(),
+            body="<html>ok</html>",
+            status=200,
+        )
+
+        result = scan("https://example.com", profile="passive")
+
+        assert result.error is None
+        assert len(resp_lib.calls) == 1
+        assert resp_lib.calls[0].request.method == "GET"
+
+    @resp_lib.activate
+    def test_standard_profile_respects_path_probe_budget(self):
+        resp_lib.add(
+            resp_lib.GET,
+            "https://example.com",
+            headers=_secure_headers(),
+            body="<html>ok</html>",
+            status=200,
+        )
+        _mock_sensitive_paths()
+
+        result = scan(
+            "https://example.com",
+            profile="standard",
+            max_path_probes=2,
+        )
+
+        assert result.error is None
+        path_gets = [
+            call for call in resp_lib.calls
+            if call.request.method == "GET" and call.request.url.rstrip("/") != "https://example.com"
+        ]
+        assert len(path_gets) == 2
+
+    def test_rejects_unknown_profile(self):
+        result = scan("https://example.com", profile="aggressive")
+        assert result.error == "Profile must be either 'passive' or 'standard'."
+
+    def test_rejects_path_probe_budget_out_of_range(self):
+        result = scan("https://example.com", max_path_probes=11)
+        assert result.error == "max_path_probes must be between 0 and 10."

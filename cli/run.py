@@ -186,12 +186,26 @@ def main() -> None:
         help="Allow private/local targets (only for systems you own or are authorized to test)",
     )
     parser.add_argument("--timeout", type=int, default=10, help="HTTP timeout in seconds (default: 10)")
+    parser.add_argument(
+        "--profile", choices=("passive", "standard"), default="standard",
+        help="Scan profile: passive (no follow-up probes) or standard (OPTIONS/TRACE and path checks)",
+    )
+    parser.add_argument(
+        "--max-path-probes", type=int, default=10, metavar="N",
+        help="Maximum sensitive-path GET probes in standard profile (0-10; default: 10)",
+    )
     args = parser.parse_args()
 
     _banner()
     print(f"  Scanning {_c(args.url, _C['cyan'])} …\n")
 
-    result = scan(args.url, timeout=args.timeout, allow_private=args.allow_private)
+    result = scan(
+        args.url,
+        timeout=args.timeout,
+        allow_private=args.allow_private,
+        profile=args.profile,
+        max_path_probes=args.max_path_probes,
+    )
     report = build_report(result)
     analysis = None if args.no_ai else analyse(result, report)
 
