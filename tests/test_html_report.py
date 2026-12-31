@@ -64,3 +64,17 @@ def test_html_report_includes_optional_ai_remediation_plan():
 
     assert "AI analysis" in document
     assert "Set a strict CSP." in document
+
+
+
+def test_html_report_redacts_query_and_fragment_secrets():
+    result = ScanResult(
+        url="https://example.com/search?token=html-secret&key=private#section"
+    )
+
+    document = render_html(result, build_report(result))
+
+    assert "https://example.com/search" in document
+    assert "html-secret" not in document
+    assert "private" not in document
+    assert "#section" not in document
