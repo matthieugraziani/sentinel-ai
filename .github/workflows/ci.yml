@@ -41,6 +41,9 @@ jobs:
       - name: Run tests with coverage
         run: pytest --cov=scanner --cov=ai --cov-report=term-missing --cov-fail-under=80
 
+      - name: Run offline detector benchmark
+        run: python benchmarks/run_benchmark.py
+
   security-demo:
     name: Self-scan demo
     runs-on: ubuntu-latest
