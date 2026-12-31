@@ -45,3 +45,17 @@ def test_sarif_does_not_export_query_parameter_values():
 
     assert uri == "https://example.com/search"
     assert "secret-value" not in str(to_sarif(result))
+
+
+
+def test_sarif_removes_userinfo_query_and_fragment():
+    result = ScanResult(
+        url="https://user:password@example.com/path?token=sarif-secret#section"
+    )
+
+    document = to_sarif(result)
+
+    assert "user" not in str(document)
+    assert "password" not in str(document)
+    assert "sarif-secret" not in str(document)
+    assert "#section" not in str(document)
