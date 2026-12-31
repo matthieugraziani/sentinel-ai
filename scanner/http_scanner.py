@@ -925,6 +925,39 @@ def _check_reflected_input(url: str, body: str) -> list[Finding]:
     return findings
 
 
+# Limit decompressed response data processed by body-analysis checks.
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+RESPONSE_CHUNK_SIZE = 64 * 1024
+
+
+def _read_limited_response_body(
+    response: requests.Response,
+    max_bytes: int = MAX_RESPONSE_BYTES,
+) -> tuple[str, bool]:
+    """Read at most max_bytes from a streamed response and always close it."""
+    chunks: list[bytes] = []
+    bytes_read = 0
+    truncated = False
+    try:
+        for chunk in response.iter_content(chunk_size=RESPONSE_CHUNK_SIZE):
+            if not chunk:
+                continue
+            remaining = max_bytes - bytes_read
+            if remaining <= 0:
+                truncated = True
+                break
+            chunks.append(chunk[:remaining])
+            bytes_read += min(len(chunk), remaining)
+            if len(chunk) > remaining or bytes_read >= max_bytes:
+                truncated = True
+                break
+    finally:
+        response.close()
+
+    encoding = response.encoding or "utf-8"
+    return b"".join(chunks).decode(encoding, errors="replace"), truncated
+
+
 # ---------------------------------------------------------------------------
 # Public scanner function
 # ---------------------------------------------------------------------------
@@ -1005,13 +1038,26 @@ def scan(
             timeout=timeout,
             allow_redirects=False,
             headers=request_headers,
+            stream=True,
         )
         result.response_time_ms = round((time.perf_counter() - t0) * 1000, 1)
         result.status_code = resp.status_code
         result.server = resp.headers.get("Server")
 
         hdrs = dict(resp.headers)
-        body = resp.text or ""
+        body, body_truncated = _read_limited_response_body(resp)
+        if body_truncated:
+            result.findings.append(Finding(
+                owasp_id="A05:2021",
+                title="Response body analysis truncated",
+                severity="info",
+                description=(
+                    f"Only the first {MAX_RESPONSE_BYTES // (1024 * 1024)} MiB of the "
+                    "response body were analyzed to keep memory use bounded."
+                ),
+                evidence="Response body exceeded the configured analysis limit.",
+                remediation="No action required; increase the configured limit only when analyzing a trusted target.",
+            ))
 
         # Header-based checks
         result.findings += _check_missing_headers(hdrs)
