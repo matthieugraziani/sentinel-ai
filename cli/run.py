@@ -22,8 +22,8 @@ from ai.analyser import analyse
 from scanner.html_report import render_html
 from scanner.http_scanner import scan
 from scanner.owasp_scorer import SEVERITY_ORDER, build_report
-from scanner.sarif import to_sarif
 from scanner.report_safety import safe_report_url
+from scanner.sarif import to_sarif
 
 # ANSI colours
 _C = {
