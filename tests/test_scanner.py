@@ -704,7 +704,7 @@ class TestBearerAuthentication:
 
     def test_rejects_empty_or_multiline_bearer_token(self):
         empty = scan("https://example.com", bearer_token=" ")
-        multiline = scan("https://example.com", bearer_token="secret\\nforged")
+        multiline = scan("https://example.com", bearer_token="secret\nforged")
 
         assert empty.error == "Bearer token must be a non-empty single-line string."
         assert multiline.error == "Bearer token must be a non-empty single-line string."
@@ -766,7 +766,7 @@ class TestCookieAuthentication:
 
     def test_rejects_empty_or_multiline_cookie_header(self):
         empty = scan("https://example.com", cookie_header=" ")
-        multiline = scan("https://example.com", cookie_header="sessionid=x\\nforged=y")
+        multiline = scan("https://example.com", cookie_header="sessionid=x\nforged=y")
 
         assert empty.error == "Cookie header must be a non-empty single-line string."
         assert multiline.error == "Cookie header must be a non-empty single-line string."
