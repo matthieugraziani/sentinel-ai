@@ -187,7 +187,7 @@ class PinnedIPAdapter(HTTPAdapter):
             raise requests.exceptions.InvalidProxyURL(
                 "Proxies are disabled for pinned target connections."
             )
-        host_params, pool_kwargs = _urllib3_request_context(request, verify, cert)
+        host_params, pool_kwargs = _urllib3_request_context(request, verify, cert, self.poolmanager)
         if host_params["host"].lower() != self.hostname:
             raise requests.exceptions.InvalidURL("Pinned adapter received an unexpected host.")
         host_params["host"] = self.addresses[0]
