@@ -23,6 +23,7 @@ from scanner.html_report import render_html
 from scanner.http_scanner import scan
 from scanner.owasp_scorer import SEVERITY_ORDER, build_report
 from scanner.sarif import to_sarif
+from scanner.report_safety import safe_report_url
 
 # ANSI colours
 _C = {
@@ -147,7 +148,7 @@ def _print_report(result, report, analysis=None) -> None:
 
 def _to_dict(result, report, analysis=None) -> dict:
     data: dict = {
-        "url": result.url,
+        "url": safe_report_url(result.url),
         "timestamp": result.timestamp,
         "status_code": result.status_code,
         "response_time_ms": result.response_time_ms,
