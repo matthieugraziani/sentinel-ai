@@ -66,6 +66,7 @@ $ python cli/run.py https://target.com
 | **HTML report** | Standalone interactive report with severity filters, search, OWASP categories and optional AI analysis via `--html report.html` |
 | **Scan profiles** | `passive` disables follow-up probes; `standard` enables bounded OPTIONS/TRACE and sensitive-path checks |
 | **Request budget** | Limit sensitive-path GET probes per run with `--max-path-probes` (0-10) |
+| **Regression benchmark** | Offline fixture corpus for detection coverage and false-positive checks; no network access required |
 | **Docker** | Minimal Python 3.12 image, non-root runtime, optional Claude dependency |
 | **CI-ready** | GitHub Actions workflow included; Docker image build validated in CI |
 
@@ -101,6 +102,9 @@ python cli/run.py https://example.com --profile passive --no-ai
 
 # Standard profile with at most 3 sensitive-path GET probes
 python cli/run.py https://example.com --profile standard --max-path-probes 3 --no-ai
+
+# Run the offline regression benchmark (no network requests)
+python benchmarks/run_benchmark.py
 
 # Build and run with Docker (reports are written to the mounted reports folder)
 docker build -t sentinelai .
@@ -181,6 +185,9 @@ options:
 
 ```
 sentinelai/
+├── benchmarks/
+│   ├── cases.json           # Deterministic detection and false-positive cases
+│   └── run_benchmark.py     # Offline benchmark runner
 ├── Dockerfile              # Non-root Docker runtime image
 ├── .dockerignore            # Docker build context exclusions
 ├── cli/
@@ -196,6 +203,7 @@ sentinelai/
 │   ├── test_scanner.py     # HTTP scanner and disclosure tests
 │   ├── test_sarif.py       # SARIF export tests
 │   ├── test_html_report.py # HTML report and escaping tests
+│   ├── test_benchmark.py   # Offline benchmark regression tests
 │   └── test_analyser.py    # AI analysis tests
 ├── .github/
 │   └── workflows/
@@ -230,7 +238,7 @@ ruff check .
 - [x] HTML report output
 - [x] Configurable scan profiles and per-run path-probe budgets
 - [ ] Authenticated scan profiles for authorized test environments
-- [ ] Reproducible benchmark corpus and regression fixtures
+- [x] Reproducible offline benchmark corpus and regression fixtures
 - [x] Docker image with non-root runtime and CI build validation
 
 ---
