@@ -532,6 +532,43 @@ class TestScoring:
         assert result.response_time_ms is not None and result.response_time_ms >= 0
 
 
+class TestReflectedInput:
+    @resp_lib.activate
+    def test_unescaped_special_query_value_is_flagged(self):
+        target = "https://example.com/search?q=%3Cimg%20src%3Dx%3E"
+        body = "<html><body>Results for <img src=x></body></html>"
+        resp_lib.add(
+            resp_lib.GET,
+            target,
+            headers=_secure_headers(),
+            body=body,
+            status=200,
+        )
+        _mock_sensitive_paths("https://example.com/search")
+        result = scan(target)
+        found = [f for f in result.findings if "reflected input" in f.title.lower()]
+        assert found
+        assert found[0].owasp_id == "A03:2021"
+        assert found[0].severity == "medium"
+        assert "img" not in found[0].evidence
+
+    @resp_lib.activate
+    def test_html_escaped_query_value_is_not_flagged(self):
+        target = "https://example.com/search?q=%3Cscript%3E"
+        body = "<html><body>Results for &lt;script&gt;</body></html>"
+        resp_lib.add(
+            resp_lib.GET,
+            target,
+            headers=_secure_headers(),
+            body=body,
+            status=200,
+        )
+        _mock_sensitive_paths("https://example.com/search")
+        result = scan(target)
+        found = [f for f in result.findings if "reflected input" in f.title.lower()]
+        assert not found
+
+
 class TestBuildReport:
     def _make_result(self, findings):
         from scanner.http_scanner import ScanResult
