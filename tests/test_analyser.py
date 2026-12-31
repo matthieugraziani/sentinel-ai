@@ -69,9 +69,10 @@ def test_claude_runtime_failure_falls_back_to_mock(monkeypatch, capsys):
 
     analysis = analyse(result, build_report(result))
 
+    output = capsys.readouterr().out
     assert analysis.source == "mock"
-    assert "RuntimeError" in capsys.readouterr().out
-    assert "do-not-print-this" not in capsys.readouterr().out
+    assert "RuntimeError" in output
+    assert "do-not-print-this" not in output
 
 
 def test_claude_invalid_json_schema_falls_back_to_mock(monkeypatch, capsys):
