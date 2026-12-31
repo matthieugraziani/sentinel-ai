@@ -22,7 +22,7 @@ from ai.analyser import analyse
 from scanner.html_report import render_html
 from scanner.http_scanner import scan
 from scanner.owasp_scorer import SEVERITY_ORDER, build_report
-from scanner.report_safety import safe_report_url
+from scanner.report_safety import safe_report_url, sanitize_report_text, sanitize_report_data
 from scanner.sarif import to_sarif
 
 # ANSI colours
@@ -92,12 +92,12 @@ def _section(title: str) -> None:
 def _print_finding(f, index: int) -> None:
     color = SEV_COLOR.get(f.severity, _C["white"])
     sev_label = f.severity.upper().ljust(8)
-    print(f"  {_C['grey']}{index:02d}{_C['reset']}  {color}[{sev_label}]{_C['reset']}  {_C['bold']}{f.title}{_C['reset']}")
-    print(f"       {_C['grey']}{f.owasp_id}  —  {f.description}{_C['reset']}")
+    print(f"  {_C['grey']}{index:02d}{_C['reset']}  {color}[{sev_label}]{_C['reset']}  {_C['bold']}{sanitize_report_text(f.title)}{_C['reset']}")
+    print(f"       {_C['grey']}{sanitize_report_text(f.owasp_id)}  —  {sanitize_report_text(f.description)}{_C['reset']}")
     if f.evidence:
-        print(f"       {_C['yellow']}Evidence:{_C['reset']} {f.evidence}")
+        print(f"       {_C['yellow']}Evidence:{_C['reset']} {sanitize_report_text(f.evidence)}")
     if f.remediation:
-        print(f"       {_C['green']}Fix:{_C['reset']} {f.remediation}")
+        print(f"       {_C['green']}Fix:{_C['reset']} {sanitize_report_text(f.remediation)}")
     print()
 
 
@@ -108,18 +108,18 @@ def _print_report(result, report, analysis=None) -> None:
     if result.response_time_ms:
         print(f"  Response     {result.response_time_ms} ms")
     if result.server:
-        print(f"  Server       {result.server}")
+        print(f"  Server       {sanitize_report_text(result.server)}")
     if result.error:
-        print(f"  {_c('ERROR', _C['red'])}      {result.error}")
+        print(f"  {_c('ERROR', _C['red'])}      {sanitize_report_text(result.error)}")
 
     grade_col = GRADE_COLOR.get(report.grade, _C["white"])
     print(f"\n  Risk Score   {_c(str(report.score), grade_col)}/100   Grade: {_c(report.grade, grade_col)}")
-    print(f"  Summary      {report.summary}")
+    print(f"  Summary      {sanitize_report_text(report.summary)}")
 
     if report.owasp_categories:
         print("\n  OWASP Top-10 coverage:")
         for cat in report.owasp_categories:
-            print(f"    {_C['grey']}▸{_C['reset']} {cat}")
+            print(f"    {_C['grey']}▸{_C['reset']} {sanitize_report_text(cat)}")
 
     if result.findings:
         _section(f"FINDINGS  ({len(result.findings)} total)")
@@ -180,7 +180,7 @@ def _to_dict(result, report, analysis=None) -> dict:
             "confidence": analysis.confidence,
             "source": analysis.source,
         }
-    return data
+    return sanitize_report_data(data)
 
 
 def main() -> None:
