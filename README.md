@@ -68,6 +68,7 @@ $ python cli/run.py https://target.com
 | **Authenticated scans** | Optional Bearer token or session cookie loaded from an environment variable; never placed in CLI arguments or reports |
 | **Request budget** | Limit sensitive-path GET probes per run with `--max-path-probes` (0-10) |
 | **Regression benchmark** | Offline fixture corpus for detection coverage and false-positive checks; no network access required |
+| **CI severity gate** | `--fail-on critical|high|medium|low|info` returns exit code 1 when findings meet the selected threshold |
 | **Docker** | Minimal Python 3.12 image, non-root runtime, optional Claude dependency |
 | **CI-ready** | GitHub Actions workflow included; Docker image build validated in CI |
 
@@ -97,6 +98,9 @@ python cli/run.py https://example.com --html report.html
 
 # Skip AI step
 python cli/run.py https://example.com --no-ai
+
+# CI gate: fail the job if any high-or-critical finding is detected
+python cli/run.py https://example.com --no-ai --fail-on high
 
 # Passive profile: one target GET, no OPTIONS/TRACE or path probes
 python cli/run.py https://example.com --profile passive --no-ai
@@ -157,6 +161,7 @@ options:
   --sarif FILE    Save SARIF 2.1.0 report to FILE
   --html FILE     Save a standalone interactive HTML report to FILE
   --no-ai         Skip AI analysis step
+  --fail-on SEVERITY  Exit 1 when a finding at this severity or higher is detected
   --timeout N     HTTP timeout in seconds (default: 10)
   --profile       passive disables follow-up probes; standard enables them (default)
   --max-path-probes N  Maximum sensitive-path GET probes in standard profile (0-10)
