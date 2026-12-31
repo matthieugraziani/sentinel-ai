@@ -544,7 +544,7 @@ class TestReflectedInput:
             body=body,
             status=200,
         )
-        _mock_sensitive_paths("https://example.com/search")
+        _mock_sensitive_paths()
         result = scan(target)
         found = [f for f in result.findings if "reflected input" in f.title.lower()]
         assert found
@@ -563,7 +563,7 @@ class TestReflectedInput:
             body=body,
             status=200,
         )
-        _mock_sensitive_paths("https://example.com/search")
+        _mock_sensitive_paths()
         result = scan(target)
         found = [f for f in result.findings if "reflected input" in f.title.lower()]
         assert not found
