@@ -9,11 +9,12 @@ import sys
 from pathlib import Path
 
 import pytest
+import requests
 import responses as resp_lib  # type: ignore[import]
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scanner.http_scanner import Finding, scan
+from scanner.http_scanner import Finding, PinnedIPAdapter, scan
 from scanner.owasp_scorer import build_report
 
 
@@ -26,7 +27,7 @@ def isolate_network_checks(monkeypatch):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
 
     monkeypatch.setattr("scanner.http_scanner.socket.getaddrinfo", fake_getaddrinfo)
-    monkeypatch.setattr("scanner.http_scanner._check_tls_certificate", lambda url: [])
+    monkeypatch.setattr("scanner.http_scanner._check_tls_certificate", lambda url, addresses=None: [])
 
 
 class TestTargetValidation:
@@ -865,3 +866,49 @@ class TestCookieAuthentication:
         assert result.error == (
             "Choose either Bearer authentication or Cookie authentication, not both."
         )
+
+
+
+class TestPinnedTransport:
+    def test_adapter_pins_ip_and_preserves_tls_hostname(self, monkeypatch):
+        adapter = PinnedIPAdapter("example.com", ["93.184.216.34"])
+        request = requests.Request("GET", "https://example.com/private").prepare()
+        captured = {}
+        sentinel = object()
+
+        def capture(**kwargs):
+            captured.update(kwargs)
+            return sentinel
+
+        monkeypatch.setattr(adapter.poolmanager, "connection_from_host", capture)
+        connection = adapter.get_connection_with_tls_context(
+            request, verify=True, proxies={}, cert=None
+        )
+
+        assert connection is sentinel
+        assert captured["host"] == "93.184.216.34"
+        assert captured["scheme"] == "https"
+        assert captured["pool_kwargs"]["server_hostname"] == "example.com"
+        assert captured["pool_kwargs"]["assert_hostname"] == "example.com"
+
+    def test_adapter_rejects_environment_proxy(self):
+        adapter = PinnedIPAdapter("example.com", ["93.184.216.34"])
+        request = requests.Request("GET", "https://example.com").prepare()
+
+        with pytest.raises(requests.exceptions.InvalidProxyURL):
+            adapter.get_connection_with_tls_context(
+                request, verify=True, proxies={"https": "http://proxy.invalid"}, cert=None
+            )
+
+    def test_scan_session_does_not_trust_environment(self):
+        from scanner.http_scanner import _build_scan_session
+
+        session = _build_scan_session(
+            "https://example.com", ["93.184.216.34"], {"User-Agent": "test"}
+        )
+        try:
+            assert session.trust_env is False
+            assert isinstance(session.get_adapter("https://"), PinnedIPAdapter)
+            assert isinstance(session.get_adapter("http://"), PinnedIPAdapter)
+        finally:
+            session.close()
