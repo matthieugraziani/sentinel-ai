@@ -6,6 +6,7 @@ from typing import Any
 
 from scanner.http_scanner import ScanResult
 from scanner.owasp_scorer import RiskReport
+from scanner.report_safety import safe_report_url
 
 _SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
 
@@ -90,7 +91,7 @@ th{{color:var(--muted)}}td small{{display:block}}.pill{{font-size:.75rem;font-we
 <header><div><h1>SentinelAI</h1><p class="muted">Security assessment report · {_e(result.timestamp)}</p></div>
 <div><div class="score">{_e(report.score)}<span class="muted">/100</span></div><div class="grade">Grade {_e(report.grade)}</div></div></header>
 <section class="panel"><h2>Scan overview</h2>
-<p><b>Target:</b> {_e(result.url)}</p><p><b>HTTP status:</b> {_e(result.status_code or "Unavailable")} ·
+<p><b>Target:</b> {_e(safe_report_url(result.url))}</p><p><b>HTTP status:</b> {_e(result.status_code or "Unavailable")} ·
 <b>Response time:</b> {_e(result.response_time_ms or "N/A")} ms</p>
 <p>{_e(report.summary)}</p>{f'<p class="critical"><b>Scan error:</b> {_e(result.error)}</p>' if result.error else ''}
 </section>
