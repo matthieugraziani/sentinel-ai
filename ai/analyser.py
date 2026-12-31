@@ -106,12 +106,25 @@ def _claude_analysis(result: ScanResult, report: RiskReport) -> AIAnalysis:
     )
     import json
     data = json.loads(message.content[0].text)
+    if not isinstance(data, dict):
+        raise ValueError("Claude response must be a JSON object.")
+
+    string_fields = ("executive_summary", "top_priority", "attack_narrative")
+    if any(not isinstance(data.get(field), str) for field in string_fields):
+        raise ValueError("Claude response contains invalid text fields.")
+
+    remediation_plan = data.get("remediation_plan")
+    if (
+        not isinstance(remediation_plan, list)
+        or any(not isinstance(item, str) for item in remediation_plan)
+    ):
+        raise ValueError("Claude response contains an invalid remediation plan.")
 
     return AIAnalysis(
-        executive_summary=data.get("executive_summary", ""),
-        top_priority=data.get("top_priority", ""),
-        attack_narrative=data.get("attack_narrative", ""),
-        remediation_plan=data.get("remediation_plan", []),
+        executive_summary=data["executive_summary"],
+        top_priority=data["top_priority"],
+        attack_narrative=data["attack_narrative"],
+        remediation_plan=remediation_plan[:10],
         confidence=0.92,
         source="claude",
     )
@@ -129,6 +142,11 @@ def analyse(result: ScanResult, report: RiskReport) -> AIAnalysis:
     if os.getenv("ANTHROPIC_API_KEY"):
         try:
             return _claude_analysis(result, report)
-        except (ImportError, ValueError) as exc:
-            print(f"[ai] Claude analysis failed ({exc}), falling back to mock.")
+        except Exception as exc:
+            # Optional AI must never make the security scan fail. Avoid printing
+            # exception details, which may contain request metadata or secrets.
+            print(
+                f"[ai] Claude analysis failed ({type(exc).__name__}), "
+                "falling back to mock."
+            )
     return _mock_analysis(result, report)
