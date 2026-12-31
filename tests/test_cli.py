@@ -52,3 +52,23 @@ def test_console_report_redacts_query_and_fragment_secrets(capsys):
     assert "https://example.com/path" in output
     assert "console-secret" not in output
     assert "private-fragment" not in output
+
+
+def test_json_report_redacts_credentials_in_untrusted_fields():
+    result = ScanResult(url="https://example.com")
+    result.server = "nginx Authorization: Bearer abc.def.ghi"
+    result.error = "request failed https://example.com/?token=leaked-url-secret"
+    result.findings.append(
+        Finding(
+            "A05:2021",
+            "Cookie: sessionid=leaked-cookie",
+            "high",
+            "API key=leaked-api-key",
+            evidence="Set-Cookie: session=leaked-session",
+        )
+    )
+
+    serialized = str(_to_dict(result, build_report(result)))
+
+    for secret in ("abc.def.ghi", "leaked-url-secret", "leaked-cookie", "leaked-api-key", "leaked-session"):
+        assert secret not in serialized
