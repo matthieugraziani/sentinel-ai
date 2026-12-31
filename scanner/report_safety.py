@@ -5,7 +5,7 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 
 _SENSITIVE = re.compile(
-    r"(?i)\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:id)?|aws_secret_access_key)\s*[:=]\s*([^\s,;]+)"
+    r"(?i)\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api[ _-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|session(?:id)?|aws_secret_access_key)\s*[:=]\s*([^\s,;]+)"
 )
 _BEARER = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+")
 _GITHUB = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b")
