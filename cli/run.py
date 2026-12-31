@@ -19,8 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ai.analyser import analyse
 from scanner.http_scanner import scan
-from scanner.sarif import to_sarif
 from scanner.owasp_scorer import SEVERITY_ORDER, build_report
+from scanner.sarif import to_sarif
 
 # ANSI colours
 _C = {
@@ -203,7 +203,7 @@ def main() -> None:
     if args.sarif:
         path = Path(args.sarif)
         path.write_text(json.dumps(to_sarif(result), indent=2), encoding="utf-8")
-        print(f"  {_c('✓', _C['green'])} SARIF report saved to {path}\\n")
+        print(f"  {_c('✓', _C['green'])} SARIF report saved to {path}\n")
 
     sys.exit(1 if result.error else 0)
 
