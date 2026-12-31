@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from urllib.parse import parse_qs, urlparse
 
 import requests
+from requests.adapters import HTTPAdapter, _urllib3_request_context
 from requests.exceptions import SSLError
 
 # ---------------------------------------------------------------------------
@@ -121,12 +122,8 @@ SECURITY_HEADERS: dict[str, dict] = {
 }
 
 
-def _validate_target(url: str, allow_private: bool = False) -> None:
-    """Validate a scan target and reject non-public destinations by default.
-
-    Private-network scans are intentionally opt-in because this scanner makes
-    several HTTP requests and must not be usable as an accidental SSRF proxy.
-    """
+def _validate_target(url: str, allow_private: bool = False) -> list[str]:
+    """Resolve once, validate every answer, and return addresses for pinning."""
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"}:
         raise ValueError("Target URL must use http:// or https://.")
@@ -140,17 +137,13 @@ def _validate_target(url: str, allow_private: bool = False) -> None:
     except ValueError as exc:
         raise ValueError("Target URL contains an invalid port.") from exc
 
-    if allow_private:
-        return
-
     host = parsed.hostname
     try:
         addresses = {ipaddress.ip_address(host)}
     except ValueError:
         try:
             records = socket.getaddrinfo(
-                host,
-                port or (443 if parsed.scheme == "https" else 80),
+                host, port or (443 if parsed.scheme == "https" else 80),
                 type=socket.SOCK_STREAM,
             )
         except OSError as exc:
@@ -164,12 +157,60 @@ def _validate_target(url: str, allow_private: bool = False) -> None:
         raise ValueError("Target hostname did not resolve to an IP address.")
 
     blocked = sorted(str(address) for address in addresses if not address.is_global)
-    if blocked:
+    if blocked and not allow_private:
         raise ValueError(
             "Target resolves to a non-public IP address "
             f"({', '.join(blocked)}). Use --allow-private only for systems "
             "you own or are explicitly authorized to test."
         )
+    return sorted(str(address) for address in addresses)
+
+
+class PinnedIPAdapter(HTTPAdapter):
+    """Connect to a validated IP while preserving HTTP Host and TLS SNI."""
+
+    def __init__(self, hostname: str, addresses: list[str]) -> None:
+        super().__init__(max_retries=0)
+        self.hostname = hostname.lower()
+        self.addresses = tuple(addresses)
+        if not self.addresses:
+            raise ValueError("At least one validated target address is required.")
+
+    def send(self, request, **kwargs):
+        parsed = urlparse(request.url)
+        if parsed.hostname and parsed.hostname.lower() == self.hostname:
+            request.headers.setdefault("Host", parsed.netloc)
+        return super().send(request, **kwargs)
+
+    def get_connection_with_tls_context(self, request, verify, proxies=None, cert=None):
+        if proxies:
+            raise requests.exceptions.InvalidProxyURL(
+                "Proxies are disabled for pinned target connections."
+            )
+        host_params, pool_kwargs = _urllib3_request_context(request, verify, cert)
+        if host_params["host"].lower() != self.hostname:
+            raise requests.exceptions.InvalidURL("Pinned adapter received an unexpected host.")
+        host_params["host"] = self.addresses[0]
+        if host_params["scheme"] == "https":
+            pool_kwargs["server_hostname"] = self.hostname
+            pool_kwargs["assert_hostname"] = self.hostname
+        return self.poolmanager.connection_from_host(
+            **host_params, pool_kwargs=pool_kwargs,
+        )
+
+
+def _build_scan_session(
+    url: str, addresses: list[str], headers: dict[str, str]
+) -> requests.Session:
+    parsed = urlparse(url)
+    session = requests.Session()
+    # Ignore HTTP(S)_PROXY, ALL_PROXY, and .netrc from the scanner environment.
+    session.trust_env = False
+    session.headers.update(headers)
+    adapter = PinnedIPAdapter(parsed.hostname or "", addresses)
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
+    return session
 
 
 def _check_missing_headers(headers: dict) -> list[Finding]:
@@ -297,7 +338,7 @@ def _check_hsts_config(headers: dict) -> list[Finding]:
     return findings
 
 
-def _check_tls_certificate(url: str) -> list[Finding]:
+def _check_tls_certificate(url: str, addresses: list[str] | None = None) -> list[Finding]:
     parsed = urlparse(url)
     if parsed.scheme != "https":
         return []
@@ -307,7 +348,10 @@ def _check_tls_certificate(url: str) -> list[Finding]:
     try:
         remaining = None
         ctx = ssl.create_default_context()
-        with ctx.wrap_socket(socket.create_connection((host, port), timeout=5), server_hostname=host) as s:
+        with ctx.wrap_socket(
+            socket.create_connection(((addresses or [host])[0], port), timeout=5),
+            server_hostname=host,
+        ) as s:
             cert = s.getpeercert()
             # cert.getpeercert() may return a dict without 'notAfter' (type checkers
             # also complain about uncertain types). Handle safely.
@@ -543,14 +587,15 @@ def _check_cache_control(headers: dict) -> list[Finding]:
 # ---------------------------------------------------------------------------
 
 def _check_http_methods(
-    url: str, timeout: int, request_headers: dict[str, str] | None = None
+    url: str, timeout: int, request_headers: dict[str, str] | None = None,
+    session: requests.Session | None = None,
 ) -> list[Finding]:
     findings = []
     headers_ua = {"User-Agent": "SentinelAI/1.0"}
     if request_headers:
         headers_ua.update(request_headers)
     try:
-        r = requests.options(url, timeout=timeout, headers=headers_ua, allow_redirects=False)
+        r = (session or requests).options(url, timeout=timeout, headers=headers_ua, allow_redirects=False)
         allow = r.headers.get("Allow", "")
         if "TRACE" in allow.upper():
             findings.append(Finding(
@@ -573,7 +618,7 @@ def _check_http_methods(
     except (requests.RequestException, OSError):
         pass
     try:
-        r = requests.request("TRACE", url, timeout=timeout, headers=headers_ua, allow_redirects=False)
+        r = (session or requests).request("TRACE", url, timeout=timeout, headers=headers_ua, allow_redirects=False)
         if r.status_code not in (405, 403, 501):
             findings.append(Finding(
                 owasp_id="A05:2021",
@@ -757,17 +802,18 @@ def _check_sensitive_paths(
     timeout: int,
     limit: int = len(SENSITIVE_PATHS),
     request_headers: dict[str, str] | None = None,
+    session: requests.Session | None = None,
 ) -> list[Finding]:
     parsed = urlparse(base_url)
     base = f"{parsed.scheme}://{parsed.netloc}"
     findings = []
-    session = requests.Session()
-    session.headers["User-Agent"] = "SentinelAI/1.0"
+    request_session = session or requests.Session()
+    request_session.headers["User-Agent"] = "SentinelAI/1.0"
     if request_headers:
-        session.headers.update(request_headers)
+        request_session.headers.update(request_headers)
     for path, owasp_id, severity, title, description, remediation in SENSITIVE_PATHS[:limit]:
         try:
-            r = session.get(base + path, timeout=timeout, allow_redirects=False)
+            r = request_session.get(base + path, timeout=timeout, allow_redirects=False)
             if r.status_code in (200, 206):
                 findings.append(Finding(
                     owasp_id=owasp_id,
@@ -1007,7 +1053,7 @@ def scan(
         return result
 
     try:
-        _validate_target(url, allow_private=allow_private)
+        validated_addresses = _validate_target(url, allow_private=allow_private)
     except ValueError as exc:
         result.error = f"Invalid or unsafe target: {exc}"
         return result
@@ -1050,12 +1096,13 @@ def scan(
     # URL-level checks (no network needed)
     result.findings += _check_sensitive_url_params(url)
 
-    # TLS certificate check (direct socket)
-    result.findings += _check_tls_certificate(url)
+    session = _build_scan_session(url, validated_addresses, request_headers)
+    # TLS uses the same validated IP, with the original hostname for SNI.
+    result.findings += _check_tls_certificate(url, validated_addresses)
 
     try:
         t0 = time.perf_counter()
-        resp = requests.get(
+        resp = session.get(
             url,
             timeout=timeout,
             allow_redirects=False,
@@ -1100,9 +1147,12 @@ def scan(
 
         # Optional follow-up requests are bounded and disabled in passive mode.
         if profile == "standard":
-            result.findings += _check_http_methods(url, timeout, request_headers=request_headers)
+            result.findings += _check_http_methods(
+                url, timeout, request_headers=request_headers, session=session
+            )
             result.findings += _check_sensitive_paths(
-                url, timeout, limit=max_path_probes, request_headers=request_headers
+                url, timeout, limit=max_path_probes, request_headers=request_headers,
+                session=session,
             )
 
     except SSLError as exc:
