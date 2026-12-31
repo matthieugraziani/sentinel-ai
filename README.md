@@ -66,7 +66,8 @@ $ python cli/run.py https://target.com
 | **HTML report** | Standalone interactive report with severity filters, search, OWASP categories and optional AI analysis via `--html report.html` |
 | **Scan profiles** | `passive` disables follow-up probes; `standard` enables bounded OPTIONS/TRACE and sensitive-path checks |
 | **Request budget** | Limit sensitive-path GET probes per run with `--max-path-probes` (0-10) |
-| **CI-ready** | GitHub Actions workflow included |
+| **Docker** | Minimal Python 3.12 image, non-root runtime, optional Claude dependency |
+| **CI-ready** | GitHub Actions workflow included; Docker image build validated in CI |
 
 ---
 
@@ -100,6 +101,15 @@ python cli/run.py https://example.com --profile passive --no-ai
 
 # Standard profile with at most 3 sensitive-path GET probes
 python cli/run.py https://example.com --profile standard --max-path-probes 3 --no-ai
+
+# Build and run with Docker (reports are written to the mounted reports folder)
+docker build -t sentinelai .
+mkdir -p reports
+docker run --rm -v "$(pwd)/reports:/reports" sentinelai https://example.com --no-ai --html /reports/report.html
+
+# Optional: build with Claude integration support
+docker build --build-arg INSTALL_AI=true -t sentinelai:ai .
+docker run --rm -e ANTHROPIC_API_KEY -v "$(pwd)/reports:/reports" sentinelai https://example.com --html /reports/report.html
 ```
 
 ### Enable real AI analysis (optional)
@@ -171,6 +181,8 @@ options:
 
 ```
 sentinelai/
+├── Dockerfile              # Non-root Docker runtime image
+├── .dockerignore            # Docker build context exclusions
 ├── cli/
 │   └── run.py              # CLI entry point
 ├── scanner/
@@ -187,7 +199,8 @@ sentinelai/
 │   └── test_analyser.py    # AI analysis tests
 ├── .github/
 │   └── workflows/
-│       └── ci.yml          # GitHub Actions CI
+│       ├── ci.yml          # Python CI and self-scan
+│       └── docker.yml      # Docker image build validation
 ├── pyproject.toml
 ├── requirements.txt
 └── requirements-dev.txt
@@ -218,7 +231,7 @@ ruff check .
 - [x] Configurable scan profiles and per-run path-probe budgets
 - [ ] Authenticated scan profiles for authorized test environments
 - [ ] Reproducible benchmark corpus and regression fixtures
-- [ ] Docker image
+- [x] Docker image with non-root runtime and CI build validation
 
 ---
 
