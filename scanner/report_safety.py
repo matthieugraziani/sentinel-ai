@@ -27,8 +27,8 @@ def safe_report_url(url: str) -> str:
 def sanitize_report_text(value: object) -> str:
     """Redact common credentials and sensitive URL components in untrusted text."""
     text = str(value if value is not None else "")
-    text = _SENSITIVE.sub(r"\1=[REDACTED]", text)
     text = _BEARER.sub(r"\1 [REDACTED]", text)
+    text = _SENSITIVE.sub(r"\1=[REDACTED]", text)
     text = _GITHUB.sub("[REDACTED TOKEN]", text)
     text = _AWS.sub("[REDACTED AWS KEY]", text)
     text = _JWT.sub("[REDACTED JWT]", text)
