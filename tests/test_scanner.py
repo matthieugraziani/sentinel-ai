@@ -14,7 +14,7 @@ import responses as resp_lib  # type: ignore[import]
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scanner.http_scanner import Finding, PinnedIPAdapter, scan
+from scanner.http_scanner import Finding, PinnedIPAdapter, _build_scan_session, scan
 from scanner.owasp_scorer import build_report
 
 
