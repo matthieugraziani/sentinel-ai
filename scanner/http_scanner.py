@@ -22,6 +22,7 @@ Detection categories
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 import socket
 import ssl
@@ -118,6 +119,57 @@ SECURITY_HEADERS: dict[str, dict] = {
         "remediation": "Add: X-DNS-Prefetch-Control: off",
     },
 }
+
+
+def _validate_target(url: str, allow_private: bool = False) -> None:
+    """Validate a scan target and reject non-public destinations by default.
+
+    Private-network scans are intentionally opt-in because this scanner makes
+    several HTTP requests and must not be usable as an accidental SSRF proxy.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"}:
+        raise ValueError("Target URL must use http:// or https://.")
+    if not parsed.hostname:
+        raise ValueError("Target URL must include a hostname.")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("Credentials embedded in target URLs are not allowed.")
+
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Target URL contains an invalid port.") from exc
+
+    if allow_private:
+        return
+
+    host = parsed.hostname
+    try:
+        addresses = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            records = socket.getaddrinfo(
+                host,
+                port or (443 if parsed.scheme == "https" else 80),
+                type=socket.SOCK_STREAM,
+            )
+        except OSError as exc:
+            raise ValueError(f"Unable to resolve target hostname '{host}'.") from exc
+        addresses = {
+            ipaddress.ip_address(record[4][0].split("%", 1)[0])
+            for record in records
+        }
+
+    if not addresses:
+        raise ValueError("Target hostname did not resolve to an IP address.")
+
+    blocked = sorted(str(address) for address in addresses if not address.is_global)
+    if blocked:
+        raise ValueError(
+            "Target resolves to a non-public IP address "
+            f"({', '.join(blocked)}). Use --allow-private only for systems "
+            "you own or are explicitly authorized to test."
+        )
 
 
 def _check_missing_headers(headers: dict) -> list[Finding]:
@@ -758,12 +810,22 @@ def _check_csp_quality(headers: dict) -> list[Finding]:
 # Public scanner function
 # ---------------------------------------------------------------------------
 
-def scan(url: str, timeout: int = 10) -> ScanResult:
+def scan(url: str, timeout: int = 10, allow_private: bool = False) -> ScanResult:
     """
     Perform a passive HTTP security scan against *url*.
     Returns a :class:`ScanResult` with all findings populated.
     """
     result = ScanResult(url=url)
+
+    try:
+        _validate_target(url, allow_private=allow_private)
+    except ValueError as exc:
+        result.error = f"Invalid or unsafe target: {exc}"
+        return result
+
+    if timeout <= 0:
+        result.error = "Timeout must be greater than zero."
+        return result
 
     # URL-level checks (no network needed)
     result.findings += _check_sensitive_url_params(url)
@@ -776,7 +838,7 @@ def scan(url: str, timeout: int = 10) -> ScanResult:
         resp = requests.get(
             url,
             timeout=timeout,
-            allow_redirects=True,
+            allow_redirects=False,
             headers={"User-Agent": "SentinelAI/1.0 (+https://github.com/matthieugraziani/sentinelai)"},
         )
         result.response_time_ms = round((time.perf_counter() - t0) * 1000, 1)
