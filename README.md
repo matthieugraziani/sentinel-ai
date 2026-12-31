@@ -1,6 +1,6 @@
 # <p align="center">🛡️ SentinelAI </p>
 
-> AI-powered OWASP vulnerability scanner — passive HTTP analysis with zero dependencies beyond `requests`.
+> AI-powered OWASP vulnerability scanner — non-destructive HTTP checks powered by `requests`.
 
 <div align="center">
 
@@ -15,7 +15,7 @@
 
 ## What it does ?
 
-SentinelAI scans any HTTP(S) target and surfaces security misconfigurations mapped to the **OWASP Top 10 (2021)**. It works out-of-the-box with a deterministic mock AI engine, and upgrades automatically to real **Claude-powered analysis** when an `ANTHROPIC_API_KEY` is set.
+SentinelAI checks authorized HTTP(S) targets for security misconfigurations mapped to the **OWASP Top 10 (2021)**. It combines response analysis with a small set of non-destructive HTTP method and sensitive-path probes. It works out-of-the-box with a deterministic mock AI engine, and upgrades automatically to real **Claude-powered analysis** when an `ANTHROPIC_API_KEY` is set.
 
 ```
 $ python cli/run.py https://target.com
@@ -68,8 +68,8 @@ $ python cli/run.py https://target.com
 
 ```bash
 # Clone
-git clone https://github.com/matthieugraziani/sentinelai.git
-cd sentinelai
+git clone https://github.com/matthieugraziani/sentinel-ai.git
+cd sentinel-ai
 
 # Install
 pip install -r requirements.txt
@@ -97,7 +97,7 @@ python cli/run.py https://example.com
 ## CLI reference
 
 ```
-usage: sentinelai [-h] [--output FILE] [--no-ai] [--timeout N] url
+usage: sentinelai [-h] [--output FILE] [--no-ai] [--allow-private] [--timeout N] url
 
 positional arguments:
   url             Target URL to scan (e.g. https://example.com)
@@ -105,7 +105,7 @@ positional arguments:
 options:
   --output FILE   Save JSON report to FILE
   --no-ai         Skip AI analysis step
-  --timeout N     HTTP timeout in seconds (default: 10)
+  --timeout N     HTTP timeout in seconds (default: 10)\n  --allow-private Allow private/local targets (authorized testing only)
 ```
 
 ---
@@ -196,7 +196,7 @@ ruff check .
 
 ## Ethical use
 
-SentinelAI performs **passive, read-only** HTTP requests. Only scan targets you own or have explicit permission to test. Unauthorized scanning may violate applicable law.
+SentinelAI performs non-destructive HTTP checks, including a limited set of GET/OPTIONS/TRACE probes. It does not exploit vulnerabilities. By default, targets resolving to private, loopback, link-local, or otherwise non-public IP addresses are rejected, and HTTP redirects are not followed. Use `--allow-private` only when testing systems you own or are explicitly authorized to assess. Only scan targets you own or have explicit permission to test. Unauthorized scanning may violate applicable law.
 
 ---
 
