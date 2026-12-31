@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from scanner.http_scanner import Finding, ScanResult
 from scanner.html_report import render_html
+from scanner.http_scanner import Finding, ScanResult
 from scanner.owasp_scorer import build_report
 
 
