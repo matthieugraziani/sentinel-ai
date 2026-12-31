@@ -1,0 +1,59 @@
+[
+  {
+    "id": "missing-security-headers",
+    "description": "Detect absent browser security headers from a minimal response.",
+    "check": "missing_headers",
+    "headers": {
+      "Content-Type": "text/html"
+    },
+    "body": "",
+    "expected_titles": [
+      "Missing HSTS header",
+      "Missing Content-Security-Policy",
+      "Missing X-Frame-Options",
+      "Missing X-Content-Type-Options",
+      "Missing Referrer-Policy",
+      "Missing Permissions-Policy",
+      "Missing X-DNS-Prefetch-Control"
+    ]
+  },
+  {
+    "id": "database-error-disclosure",
+    "description": "Detect a representative SQL error without storing the full response in output.",
+    "check": "disclosure",
+    "headers": {},
+    "body": "You have an error in your SQL syntax; check the manual that corresponds to your database version.",
+    "expected_titles": [
+      "Database error details exposed"
+    ]
+  },
+  {
+    "id": "private-key-marker",
+    "description": "Detect a private-key marker while keeping key material out of benchmark output.",
+    "check": "disclosure",
+    "headers": {},
+    "body": "-----BEGIN RSA PRIVATE KEY-----\\nFAKE-TEST-KEY-MATERIAL-DO-NOT-USE\\n-----END RSA PRIVATE KEY-----",
+    "expected_titles": [
+      "Potential secret material exposed in response"
+    ]
+  },
+  {
+    "id": "unescaped-query-reflection",
+    "description": "Detect a potentially unsafe reflection of a query value containing HTML characters.",
+    "check": "reflected_input",
+    "url": "https://example.com/search?q=%3Cimg%20src%3Dx%3E",
+    "headers": {},
+    "body": "<html><body>Search result: <img src=x></body></html>",
+    "expected_titles": [
+      "Potentially unescaped reflected input (XSS signal)"
+    ]
+  },
+  {
+    "id": "benign-database-documentation",
+    "description": "Do not flag ordinary documentation that mentions SQL and database administration.",
+    "check": "disclosure",
+    "headers": {},
+    "body": "This documentation explains SQL queries, database indexes, PostgreSQL administration, and schema migrations.",
+    "expected_titles": []
+  }
+]
