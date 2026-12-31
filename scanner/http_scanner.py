@@ -438,10 +438,26 @@ def _check_cookies(resp: requests.Response, url: str) -> list[Finding]:
     for raw in set_cookie_headers:
         if not raw:
             continue
-        raw_lower = raw.lower()
-        name = raw.split("=")[0].strip()
 
-        if is_https and "secure" not in raw_lower:
+        parts = [part.strip() for part in raw.split(";")]
+        name = parts[0].split("=", 1)[0].strip()
+        attributes = {}
+        flags = set()
+        for attribute in parts[1:]:
+            if not attribute:
+                continue
+            key, separator, value = attribute.partition("=")
+            key = key.strip().lower()
+            if separator:
+                attributes[key] = value.strip().lower()
+            else:
+                flags.add(key)
+
+        has_secure = "secure" in flags
+        has_httponly = "httponly" in flags
+        same_site = attributes.get("samesite")
+
+        if is_https and not has_secure:
             findings.append(Finding(
                 owasp_id="A02:2021",
                 title=f"Cookie '{name}' missing Secure flag",
@@ -450,7 +466,7 @@ def _check_cookies(resp: requests.Response, url: str) -> list[Finding]:
                 evidence=raw[:120],
                 remediation=f"Add the Secure flag to the '{name}' cookie.",
             ))
-        if "httponly" not in raw_lower:
+        if not has_httponly:
             findings.append(Finding(
                 owasp_id="A03:2021",
                 title=f"Cookie '{name}' missing HttpOnly flag",
@@ -459,7 +475,7 @@ def _check_cookies(resp: requests.Response, url: str) -> list[Finding]:
                 evidence=raw[:120],
                 remediation=f"Add the HttpOnly flag to the '{name}' cookie.",
             ))
-        if "samesite" not in raw_lower:
+        if same_site is None:
             findings.append(Finding(
                 owasp_id="A01:2021",
                 title=f"Cookie '{name}' missing SameSite attribute",
@@ -468,7 +484,7 @@ def _check_cookies(resp: requests.Response, url: str) -> list[Finding]:
                 evidence=raw[:120],
                 remediation=f"Add SameSite=Lax (or Strict) to the '{name}' cookie.",
             ))
-        elif "samesite=none" in raw_lower and "secure" not in raw_lower:
+        elif same_site == "none" and not has_secure:
             findings.append(Finding(
                 owasp_id="A02:2021",
                 title=f"Cookie '{name}' has SameSite=None without Secure",

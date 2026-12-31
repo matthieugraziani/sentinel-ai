@@ -377,6 +377,39 @@ class TestCookies:
         found = [f for f in result.findings if "SameSite" in f.title]
         assert found
 
+    @resp_lib.activate
+    def test_cookie_value_containing_attribute_names_does_not_count_as_flags(self):
+        h = {
+            **_secure_headers(),
+            "Set-Cookie": "session=secure-httponly-samesite; Path=/",
+        }
+        resp_lib.add(resp_lib.GET, "https://example.com", headers=h, status=200)
+        _mock_sensitive_paths()
+
+        result = scan("https://example.com")
+        titles = [finding.title for finding in result.findings]
+
+        assert any("missing Secure flag" in title for title in titles)
+        assert any("missing HttpOnly flag" in title for title in titles)
+        assert any("missing SameSite attribute" in title for title in titles)
+
+    @resp_lib.activate
+    def test_cookie_attributes_are_case_insensitive_and_exact(self):
+        h = {
+            **_secure_headers(),
+            "Set-Cookie": "session=abc123; sEcUrE; HTTPONLY; SameSite=Lax",
+        }
+        resp_lib.add(resp_lib.GET, "https://example.com", headers=h, status=200)
+        _mock_sensitive_paths()
+
+        result = scan("https://example.com")
+        cookie_findings = [
+            finding for finding in result.findings
+            if finding.title.startswith("Cookie 'session'")
+        ]
+
+        assert not cookie_findings
+
 
 # ---------------------------------------------------------------------------
 # 6. HTML body checks
