@@ -652,3 +652,59 @@ class TestScanProfiles:
     def test_rejects_path_probe_budget_out_of_range(self):
         result = scan("https://example.com", max_path_probes=11)
         assert result.error == "max_path_probes must be between 0 and 10."
+
+
+
+class TestBearerAuthentication:
+    @resp_lib.activate
+    def test_bearer_token_is_sent_to_initial_request_in_passive_mode(self):
+        token = "test-token-do-not-log"
+        resp_lib.add(
+            resp_lib.GET,
+            "https://example.com",
+            headers=_secure_headers(),
+            body="<html>ok</html>",
+            status=200,
+        )
+
+        result = scan(
+            "https://example.com",
+            profile="passive",
+            bearer_token=token,
+        )
+
+        assert result.error is None
+        assert resp_lib.calls[0].request.headers["Authorization"] == f"Bearer {token}"
+        assert token not in repr(result)
+        assert token not in " ".join(
+            finding.evidence for finding in result.findings
+        )
+
+    @resp_lib.activate
+    def test_bearer_token_is_sent_to_follow_up_requests(self):
+        token = "test-token-do-not-log"
+        resp_lib.add(
+            resp_lib.GET,
+            "https://example.com",
+            headers=_secure_headers(),
+            body="<html>ok</html>",
+            status=200,
+        )
+        _mock_sensitive_paths()
+
+        result = scan("https://example.com", bearer_token=token)
+
+        assert result.error is None
+        assert resp_lib.calls
+        assert all(
+            call.request.headers.get("Authorization") == f"Bearer {token}"
+            for call in resp_lib.calls
+        )
+        assert token not in repr(result)
+
+    def test_rejects_empty_or_multiline_bearer_token(self):
+        empty = scan("https://example.com", bearer_token=" ")
+        multiline = scan("https://example.com", bearer_token="secret\\nforged")
+
+        assert empty.error == "Bearer token must be a non-empty single-line string."
+        assert multiline.error == "Bearer token must be a non-empty single-line string."
