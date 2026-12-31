@@ -59,7 +59,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run demo scan
-        run: python cli/run.py https://example.com --no-ai --output demo-report.json --sarif demo-report.sarif
+        run: python cli/run.py https://example.com --no-ai --output demo-report.json --sarif demo-report.sarif --html demo-report.html
 
       - name: Upload report artifact
         uses: actions/upload-artifact@v4
@@ -68,3 +68,4 @@ jobs:
           path: |
             demo-report.json
             demo-report.sarif
+            demo-report.html

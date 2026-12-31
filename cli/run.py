@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ai.analyser import analyse
+from scanner.html_report import render_html
 from scanner.http_scanner import scan
 from scanner.owasp_scorer import SEVERITY_ORDER, build_report
 from scanner.sarif import to_sarif
@@ -177,6 +178,7 @@ def main() -> None:
     parser.add_argument("url", help="Target URL to scan (e.g. https://example.com)")
     parser.add_argument("--output", "-o", metavar="FILE", help="Save JSON report to FILE")
     parser.add_argument("--sarif", metavar="FILE", help="Save a SARIF 2.1.0 report for GitHub Code Scanning")
+    parser.add_argument("--html", metavar="FILE", help="Save a standalone interactive HTML report")
     parser.add_argument("--no-ai", action="store_true", help="Skip AI analysis step")
     parser.add_argument(
         "--allow-private",
@@ -204,6 +206,11 @@ def main() -> None:
         path = Path(args.sarif)
         path.write_text(json.dumps(to_sarif(result), indent=2), encoding="utf-8")
         print(f"  {_c('✓', _C['green'])} SARIF report saved to {path}\n")
+
+    if args.html:
+        path = Path(args.html)
+        path.write_text(render_html(result, report, analysis), encoding="utf-8")
+        print(f"  {_c('✓', _C['green'])} HTML report saved to {path}\n")
 
     sys.exit(1 if result.error else 0)
 

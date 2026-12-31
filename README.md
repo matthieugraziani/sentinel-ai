@@ -63,6 +63,7 @@ $ python cli/run.py https://target.com
 | **AI analysis** | Attack narrative, top priority, remediation plan (mock or Claude) |
 | **JSON output** | Machine-readable reports via `--output report.json` |
 | **SARIF output** | SARIF 2.1.0 reports for GitHub Code Scanning via `--sarif report.sarif` |
+| **HTML report** | Standalone interactive report with severity filters, search, OWASP categories and optional AI analysis via `--html report.html` |
 | **CI-ready** | GitHub Actions workflow included |
 
 ---
@@ -86,6 +87,9 @@ python cli/run.py https://example.com --output report.json
 # Export findings in SARIF 2.1.0 format
 python cli/run.py https://example.com --sarif report.sarif
 
+# Generate an interactive HTML report
+python cli/run.py https://example.com --html report.html
+
 # Skip AI step
 python cli/run.py https://example.com --no-ai
 ```
@@ -103,7 +107,7 @@ python cli/run.py https://example.com
 ## CLI reference
 
 ```
-usage: sentinelai [-h] [--output FILE] [--sarif FILE] [--no-ai] [--allow-private] [--timeout N] url
+usage: sentinelai [-h] [--output FILE] [--sarif FILE] [--html FILE] [--no-ai] [--allow-private] [--timeout N] url
 
 positional arguments:
   url             Target URL to scan (e.g. https://example.com)
@@ -111,6 +115,7 @@ positional arguments:
 options:
   --output FILE   Save JSON report to FILE
   --sarif FILE    Save SARIF 2.1.0 report to FILE
+  --html FILE     Save a standalone interactive HTML report to FILE
   --no-ai         Skip AI analysis step
   --timeout N     HTTP timeout in seconds (default: 10)
   --allow-private Allow private/local targets (authorized testing only)
@@ -159,13 +164,16 @@ sentinelai/
 ├── cli/
 │   └── run.py              # CLI entry point
 ├── scanner/
+│   ├── html_report.py      # Standalone HTML report renderer
 │   ├── http_scanner.py     # HTTP checks + Finding/ScanResult models
-│   └── owasp_scorer.py     # Risk scoring + RiskReport
+│   ├── owasp_scorer.py     # Risk scoring + RiskReport
+│   └── sarif.py            # SARIF 2.1.0 export
 ├── ai/
 │   └── analyser.py         # AI analysis (mock + Claude)
 ├── tests/
 │   ├── test_scanner.py     # HTTP scanner and disclosure tests
 │   ├── test_sarif.py       # SARIF export tests
+│   ├── test_html_report.py # HTML report and escaping tests
 │   └── test_analyser.py    # AI analysis tests
 ├── .github/
 │   └── workflows/
@@ -196,7 +204,7 @@ ruff check .
 
 ## Roadmap
 
-- [ ] HTML report output
+- [x] HTML report output
 - [ ] Configurable scan scope and per-run request budgets
 - [ ] Authenticated scan profiles for authorized test environments
 - [ ] Reproducible benchmark corpus and regression fixtures
