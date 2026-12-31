@@ -14,6 +14,32 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scanner.http_scanner import Finding, scan
 from scanner.owasp_scorer import build_report
 
+
+class TestTargetValidation:
+    def test_rejects_private_ipv4_by_default(self):
+        result = scan("http://127.0.0.1")
+        assert result.error is not None
+        assert "non-public IP" in result.error
+
+    def test_rejects_private_ipv6_by_default(self):
+        result = scan("http://[::1]")
+        assert result.error is not None
+        assert "non-public IP" in result.error
+
+    def test_rejects_unsupported_scheme(self):
+        result = scan("file:///etc/passwd")
+        assert result.error is not None
+        assert "http://" in result.error
+
+    def test_rejects_credentials_in_url(self):
+        result = scan("https://user:password@example.com")
+        assert result.error is not None
+        assert "Credentials" in result.error
+
+    def test_rejects_non_positive_timeout(self):
+        result = scan("http://127.0.0.1", timeout=0, allow_private=True)
+        assert result.error == "Timeout must be greater than zero."
+
 # ---------------------------------------------------------------------------
 # Fixture helpers
 # ---------------------------------------------------------------------------
