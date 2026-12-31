@@ -6,6 +6,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
 from scanner.http_scanner import (
     _check_error_and_secret_disclosure,
     _check_information_disclosure,
