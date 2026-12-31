@@ -62,7 +62,8 @@ $ python cli/run.py https://target.com
 | **Risk scoring** | Weighted 0–100 score + letter grade (A–F) |
 | **AI analysis** | Attack narrative, top priority, remediation plan (mock or Claude) |
 | **JSON output** | Machine-readable reports via `--output report.json` |
-| **SARIF output** | SARIF 2.1.0 reports for GitHub Code Scanning via `--sarif report.sarif` |\n| **HTML report** | Standalone interactive report with severity filters, search, OWASP categories and optional AI analysis via `--html report.html` |
+| **SARIF output** | SARIF 2.1.0 reports for GitHub Code Scanning via `--sarif report.sarif` |
+| **HTML report** | Standalone interactive report with severity filters, search, OWASP categories and optional AI analysis via `--html report.html` |
 | **CI-ready** | GitHub Actions workflow included |
 
 ---
@@ -113,7 +114,9 @@ positional arguments:
 
 options:
   --output FILE   Save JSON report to FILE
-  --sarif FILE    Save SARIF 2.1.0 report to FILE\n  --html FILE     Save a standalone interactive HTML report to FILE\n  --no-ai         Skip AI analysis step
+  --sarif FILE    Save SARIF 2.1.0 report to FILE
+  --html FILE     Save a standalone interactive HTML report to FILE
+  --no-ai         Skip AI analysis step
   --timeout N     HTTP timeout in seconds (default: 10)
   --allow-private Allow private/local targets (authorized testing only)
 ```
@@ -161,8 +164,10 @@ sentinelai/
 ├── cli/
 │   └── run.py              # CLI entry point
 ├── scanner/
+│   ├── html_report.py      # Standalone HTML report renderer
 │   ├── http_scanner.py     # HTTP checks + Finding/ScanResult models
-│   └── owasp_scorer.py     # Risk scoring + RiskReport
+│   ├── owasp_scorer.py     # Risk scoring + RiskReport
+│   └── sarif.py            # SARIF 2.1.0 export
 ├── ai/
 │   └── analyser.py         # AI analysis (mock + Claude)
 ├── tests/
