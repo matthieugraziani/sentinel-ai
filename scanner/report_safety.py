@@ -36,11 +36,22 @@ def sanitize_report_text(value: object) -> str:
 
 
 def sanitize_report_data(value):
-    """Recursively sanitize every string before JSON/SARIF serialization."""
+    """Recursively sanitize string values and keys before JSON/SARIF serialization."""
     if isinstance(value, str):
         return sanitize_report_text(value)
     if isinstance(value, dict):
-        return {key: sanitize_report_data(item) for key, item in value.items()}
+        sanitized = {}
+        for key, item in value.items():
+            safe_key = sanitize_report_text(key) if isinstance(key, str) else key
+            if safe_key in sanitized:
+                suffix = 2
+                candidate = f"{safe_key}#{suffix}"
+                while candidate in sanitized:
+                    suffix += 1
+                    candidate = f"{safe_key}#{suffix}"
+                safe_key = candidate
+            sanitized[safe_key] = sanitize_report_data(item)
+        return sanitized
     if isinstance(value, list):
         return [sanitize_report_data(item) for item in value]
     if isinstance(value, tuple):
