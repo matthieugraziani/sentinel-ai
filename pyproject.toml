@@ -19,7 +19,7 @@ dev = ["pytest>=8.0", "pytest-cov>=5.0", "responses>=0.25.0", "ruff>=0.4.0"]
 sentinelai = "cli.run:main"
 
 [project.urls]
-Homepage = "https://github.com/matthieugraziani/sentinelai"
+Homepage = "https://github.com/matthieugraziani/sentinel-ai"
 Issues = "https://github.com/matthieugraziani/sentinelai/issues"
 
 [tool.ruff]

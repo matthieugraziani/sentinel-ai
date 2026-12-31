@@ -1,18 +1,87 @@
 """
 Tests for scanner.http_scanner and scanner.owasp_scorer.
-All HTTP calls are mocked — no real network required.
+Network and TLS checks are isolated; HTTP responses are mocked for deterministic tests.
 """
 from __future__ import annotations
 
+import socket
 import sys
 from pathlib import Path
 
+import pytest
 import responses as resp_lib  # type: ignore[import]
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scanner.http_scanner import Finding, scan
 from scanner.owasp_scorer import build_report
+
+
+@pytest.fixture(autouse=True)
+def isolate_network_checks(monkeypatch):
+    """Keep the test suite deterministic and prevent real outbound connections."""
+    def fake_getaddrinfo(host, port, *args, **kwargs):
+        if host.endswith(".invalid"):
+            raise socket.gaierror("name or service not known")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    monkeypatch.setattr("scanner.http_scanner.socket.getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr("scanner.http_scanner._check_tls_certificate", lambda url: [])
+
+
+class TestTargetValidation:
+    def test_rejects_private_ipv4_by_default(self):
+        result = scan("http://127.0.0.1")
+        assert result.error is not None
+        assert "non-public IP" in result.error
+
+    def test_rejects_private_ipv6_by_default(self):
+        result = scan("http://[::1]")
+        assert result.error is not None
+        assert "non-public IP" in result.error
+
+    def test_rejects_hostname_resolving_to_private_ip(self, monkeypatch):
+        monkeypatch.setattr(
+            "scanner.http_scanner.socket.getaddrinfo",
+            lambda *args, **kwargs: [
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.8", 80))
+            ],
+        )
+        result = scan("http://private.example")
+        assert result.error is not None
+        assert "10.0.0.8" in result.error
+
+    def test_rejects_unsupported_scheme(self):
+        result = scan("file:///etc/passwd")
+        assert result.error is not None
+        assert "http://" in result.error
+
+    def test_rejects_credentials_in_url(self):
+        result = scan("https://user:password@example.com")
+        assert result.error is not None
+        assert "Credentials" in result.error
+
+    def test_rejects_non_positive_timeout(self):
+        result = scan("http://127.0.0.1", timeout=0, allow_private=True)
+        assert result.error == "Timeout must be greater than zero."
+
+
+class TestRedirectSafety:
+    @resp_lib.activate
+    def test_does_not_follow_redirects(self):
+        target = "https://example.com"
+        redirected = "http://127.0.0.1/private"
+        resp_lib.add(
+            resp_lib.GET,
+            target,
+            status=302,
+            headers={"Location": redirected},
+        )
+        _mock_sensitive_paths(target)
+        result = scan(target)
+        assert result.status_code == 302
+        assert all(call.request.url != redirected for call in resp_lib.calls)
+
 
 # ---------------------------------------------------------------------------
 # Fixture helpers
