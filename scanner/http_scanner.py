@@ -839,7 +839,7 @@ def scan(url: str, timeout: int = 10, allow_private: bool = False) -> ScanResult
             url,
             timeout=timeout,
             allow_redirects=False,
-            headers={"User-Agent": "SentinelAI/1.0 (+https://github.com/matthieugraziani/sentinelai)"},
+            headers={"User-Agent": "SentinelAI/1.0 (+https://github.com/matthieugraziani/sentinel-ai)"},
         )
         result.response_time_ms = round((time.perf_counter() - t0) * 1000, 1)
         result.status_code = resp.status_code
