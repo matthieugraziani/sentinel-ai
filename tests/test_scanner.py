@@ -14,7 +14,7 @@ import responses as resp_lib  # type: ignore[import]
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scanner.http_scanner import Finding, PinnedIPAdapter, scan
+from scanner.http_scanner import Finding, PinnedIPAdapter, _build_scan_session, scan
 from scanner.owasp_scorer import build_report
 
 
@@ -901,8 +901,6 @@ class TestPinnedTransport:
             )
 
     def test_scan_session_does_not_trust_environment(self):
-        from scanner.http_scanner import _build_scan_session
-
         session = _build_scan_session(
             "https://example.com", ["93.184.216.34"], {"User-Agent": "test"}
         )
@@ -912,3 +910,35 @@ class TestPinnedTransport:
             assert isinstance(session.get_adapter("http://"), PinnedIPAdapter)
         finally:
             session.close()
+
+
+@pytest.mark.parametrize(
+    "exception",
+    [
+        requests.exceptions.ConnectionError,
+        requests.exceptions.Timeout,
+        requests.exceptions.RequestException,
+    ],
+)
+def test_request_errors_do_not_leak_url_query_secrets(monkeypatch, exception):
+    secret = "request-error-secret"
+
+    class FailingSession:
+        def get(self, *args, **kwargs):
+            raise exception(
+                "request failed for https://example.com/path?access_token="
+                + secret
+            )
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        "scanner.http_scanner._build_scan_session",
+        lambda *args, **kwargs: FailingSession(),
+    )
+
+    result = scan("https://example.com/path?access_token=" + secret, profile="passive")
+
+    assert result.error is not None
+    assert secret not in result.error
