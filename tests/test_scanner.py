@@ -912,3 +912,37 @@ class TestPinnedTransport:
             assert isinstance(session.get_adapter("http://"), PinnedIPAdapter)
         finally:
             session.close()
+
+
+@pytest.mark.parametrize(
+    "exception",
+    [
+        requests.exceptions.ConnectionError,
+        requests.exceptions.Timeout,
+        requests.exceptions.RequestException,
+    ],
+)
+def test_request_errors_do_not_leak_url_query_secrets(monkeypatch, exception):
+    from scanner.http_scanner import _build_scan_session
+
+    secret = "request-error-secret"
+
+    class FailingSession:
+        def get(self, *args, **kwargs):
+            raise exception(
+                "request failed for https://example.com/path?access_token="
+                + secret
+            )
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        "scanner.http_scanner._build_scan_session",
+        lambda *args, **kwargs: FailingSession(),
+    )
+
+    result = scan("https://example.com/path?access_token=" + secret, profile="passive")
+
+    assert result.error is not None
+    assert secret not in result.error
