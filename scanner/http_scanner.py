@@ -456,6 +456,12 @@ def _check_cookies(resp: requests.Response, url: str) -> list[Finding]:
         has_secure = "secure" in flags
         has_httponly = "httponly" in flags
         same_site = attributes.get("samesite")
+        # Never copy cookie values into findings, reports, or SARIF artifacts.
+        attribute_names = sorted(flags | set(attributes))
+        evidence = (
+            f"Set-Cookie: {name}=<redacted>; "
+            f"attributes: {', '.join(attribute_names) or 'none'}"
+        )
 
         if is_https and not has_secure:
             findings.append(Finding(
@@ -463,7 +469,7 @@ def _check_cookies(resp: requests.Response, url: str) -> list[Finding]:
                 title=f"Cookie '{name}' missing Secure flag",
                 severity="medium",
                 description="Cookie can be transmitted over plain HTTP, exposing it to interception.",
-                evidence=raw[:120],
+                evidence=evidence,
                 remediation=f"Add the Secure flag to the '{name}' cookie.",
             ))
         if not has_httponly:
@@ -472,7 +478,7 @@ def _check_cookies(resp: requests.Response, url: str) -> list[Finding]:
                 title=f"Cookie '{name}' missing HttpOnly flag",
                 severity="medium",
                 description="Cookie is accessible via JavaScript; XSS can steal session tokens.",
-                evidence=raw[:120],
+                evidence=evidence,
                 remediation=f"Add the HttpOnly flag to the '{name}' cookie.",
             ))
         if same_site is None:
@@ -481,7 +487,7 @@ def _check_cookies(resp: requests.Response, url: str) -> list[Finding]:
                 title=f"Cookie '{name}' missing SameSite attribute",
                 severity="low",
                 description="Without SameSite, the cookie is sent on cross-site requests, enabling CSRF.",
-                evidence=raw[:120],
+                evidence=evidence,
                 remediation=f"Add SameSite=Lax (or Strict) to the '{name}' cookie.",
             ))
         elif same_site == "none" and not has_secure:
@@ -490,7 +496,7 @@ def _check_cookies(resp: requests.Response, url: str) -> list[Finding]:
                 title=f"Cookie '{name}' has SameSite=None without Secure",
                 severity="medium",
                 description="SameSite=None requires the Secure flag; browsers may reject or send over HTTP.",
-                evidence=raw[:120],
+                evidence=evidence,
                 remediation=f"Add the Secure flag alongside SameSite=None for '{name}'.",
             ))
     return findings
