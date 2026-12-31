@@ -186,17 +186,17 @@ ruff check .
 
 ## Roadmap
 
-- [ ] Crawl mode (follow links on the same domain)
-- [ ] Cookie security analysis (HttpOnly, Secure, SameSite)
-- [ ] TLS/certificate checks
 - [ ] HTML report output
+- [ ] Configurable scan scope and per-run request budgets
+- [ ] Authenticated scan profiles for authorized test environments
+- [ ] Reproducible benchmark corpus and regression fixtures
 - [ ] Docker image
 
 ---
 
 ## Ethical use
 
-SentinelAI performs non-destructive HTTP checks, including a limited set of GET/OPTIONS/TRACE probes. It does not exploit vulnerabilities. By default, targets resolving to private, loopback, link-local, or otherwise non-public IP addresses are rejected, and HTTP redirects are not followed. Use `--allow-private` only when testing systems you own or are explicitly authorized to assess. Only scan targets you own or have explicit permission to test. Unauthorized scanning may violate applicable law.
+SentinelAI performs non-destructive HTTP checks, including a limited set of GET/OPTIONS/TRACE probes. It does not exploit vulnerabilities. By default, targets resolving to private, loopback, link-local, or otherwise non-public IP addresses are rejected, and HTTP redirects are not followed. Use `--allow-private` only when testing systems you own or are explicitly authorized to assess. The IP check is defense in depth and does not fully prevent DNS-rebinding or compromised-resolver scenarios; use network egress controls in untrusted environments. Only scan targets you own or have explicit permission to test. Unauthorized scanning may violate applicable law.
 
 ---
 
