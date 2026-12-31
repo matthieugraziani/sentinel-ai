@@ -56,7 +56,7 @@ GRADE_COLOR = {
 
 
 def _c(text: str, color: str) -> str:
-    return f"{color}{text}{_C['reset']}"
+    return f"{color}{sanitize_report_text(text)}{_C['reset']}"
 
 def _has_failure_severity(findings, threshold: str | None) -> bool:
     """Return whether findings meet or exceed a CI failure threshold."""
