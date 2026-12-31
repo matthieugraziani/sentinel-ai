@@ -5,7 +5,7 @@ import hashlib
 import re
 
 from scanner.http_scanner import ScanResult
-from scanner.report_safety import safe_report_url
+from scanner.report_safety import safe_report_url, sanitize_report_data
 
 SARIF_VERSION = "2.1.0"
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -73,7 +73,7 @@ def to_sarif(result: ScanResult) -> dict:
             }
         )
 
-    return {
+    return sanitize_report_data({
         "$schema": SARIF_SCHEMA,
         "version": SARIF_VERSION,
         "runs": [
@@ -92,4 +92,4 @@ def to_sarif(result: ScanResult) -> dict:
                 "results": results,
             }
         ],
-    }
+    })
