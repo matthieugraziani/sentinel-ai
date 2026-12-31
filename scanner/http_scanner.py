@@ -176,11 +176,11 @@ class PinnedIPAdapter(HTTPAdapter):
         if not self.addresses:
             raise ValueError("At least one validated target address is required.")
 
-    def send(self, request, **kwargs):
+    def add_headers(self, request, **kwargs):
         parsed = urlparse(request.url)
         if parsed.hostname and parsed.hostname.lower() == self.hostname:
             request.headers.setdefault("Host", parsed.netloc)
-        return super().send(request, **kwargs)
+        super().add_headers(request, **kwargs)
 
     def get_connection_with_tls_context(self, request, verify, proxies=None, cert=None):
         if proxies:
@@ -1047,7 +1047,8 @@ def scan(
 
     if profile not in {"passive", "standard"}:
         result.error = "Profile must be either 'passive' or 'standard'."
-        return result
+        session.close()
+    return result
     if not isinstance(max_path_probes, int) or not 0 <= max_path_probes <= len(SENSITIVE_PATHS):
         result.error = f"max_path_probes must be between 0 and {len(SENSITIVE_PATHS)}."
         return result
