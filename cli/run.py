@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from ai.analyser import analyse
 from scanner.http_scanner import scan
 from scanner.owasp_scorer import SEVERITY_ORDER, build_report
+from scanner.sarif import to_sarif
 
 # ANSI colours
 _C = {
@@ -175,6 +176,7 @@ def main() -> None:
     )
     parser.add_argument("url", help="Target URL to scan (e.g. https://example.com)")
     parser.add_argument("--output", "-o", metavar="FILE", help="Save JSON report to FILE")
+    parser.add_argument("--sarif", metavar="FILE", help="Save a SARIF 2.1.0 report for GitHub Code Scanning")
     parser.add_argument("--no-ai", action="store_true", help="Skip AI analysis step")
     parser.add_argument(
         "--allow-private",
@@ -197,6 +199,11 @@ def main() -> None:
         path = Path(args.output)
         path.write_text(json.dumps(_to_dict(result, report, analysis), indent=2), encoding="utf-8")
         print(f"  {_c('✓', _C['green'])} Report saved to {path}\n")
+
+    if args.sarif:
+        path = Path(args.sarif)
+        path.write_text(json.dumps(to_sarif(result), indent=2), encoding="utf-8")
+        print(f"  {_c('✓', _C['green'])} SARIF report saved to {path}\n")
 
     sys.exit(1 if result.error else 0)
 

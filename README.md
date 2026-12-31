@@ -62,6 +62,7 @@ $ python cli/run.py https://target.com
 | **Risk scoring** | Weighted 0–100 score + letter grade (A–F) |
 | **AI analysis** | Attack narrative, top priority, remediation plan (mock or Claude) |
 | **JSON output** | Machine-readable reports via `--output report.json` |
+| **SARIF output** | SARIF 2.1.0 reports for GitHub Code Scanning via `--sarif report.sarif` |
 | **CI-ready** | GitHub Actions workflow included |
 
 ---
@@ -82,6 +83,9 @@ python cli/run.py https://example.com
 # Save JSON report
 python cli/run.py https://example.com --output report.json
 
+# Export findings in SARIF 2.1.0 format
+python cli/run.py https://example.com --sarif report.sarif
+
 # Skip AI step
 python cli/run.py https://example.com --no-ai
 ```
@@ -99,15 +103,17 @@ python cli/run.py https://example.com
 ## CLI reference
 
 ```
-usage: sentinelai [-h] [--output FILE] [--no-ai] [--allow-private] [--timeout N] url
+usage: sentinelai [-h] [--output FILE] [--sarif FILE] [--no-ai] [--allow-private] [--timeout N] url
 
 positional arguments:
   url             Target URL to scan (e.g. https://example.com)
 
 options:
   --output FILE   Save JSON report to FILE
+  --sarif FILE    Save SARIF 2.1.0 report to FILE
   --no-ai         Skip AI analysis step
-  --timeout N     HTTP timeout in seconds (default: 10)\n  --allow-private Allow private/local targets (authorized testing only)
+  --timeout N     HTTP timeout in seconds (default: 10)
+  --allow-private Allow private/local targets (authorized testing only)
 ```
 
 ---
@@ -158,7 +164,9 @@ sentinelai/
 ├── ai/
 │   └── analyser.py         # AI analysis (mock + Claude)
 ├── tests/
-│   ├── test_scanner.py     # HTTP scanner and disclosure tests\n│   └── test_analyser.py    # AI analysis tests
+│   ├── test_scanner.py     # HTTP scanner and disclosure tests
+│   ├── test_sarif.py       # SARIF export tests
+│   └── test_analyser.py    # AI analysis tests
 ├── .github/
 │   └── workflows/
 │       └── ci.yml          # GitHub Actions CI
