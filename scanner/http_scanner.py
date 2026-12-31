@@ -194,11 +194,11 @@ _STACK_PATTERNS = [
     (r"at\s+\w+\.\w+\([^)]+\.(?:java|cs|py|rb|php)\:\d+\)", "Java/C#/Python stack trace"),
     (r"Traceback \(most recent call last\)", "Python traceback"),
     (r"Fatal error:.*on line \d+", "PHP fatal error"),
-    (r"Warning:.*on line \d+", "PHP warning"),
+    re.compile(r"warning\s*:\s*mysql_", re.IGNORECASE),
     (r"Microsoft OLE DB Provider", "MSSQL OLE DB error"),
     (r"You have an error in your SQL syntax", "MySQL syntax error (SQL injection signal)"),
-    (r"ORA-\d{5}:", "Oracle DB error"),
-    (r"SQLSTATE\[", "PDO/SQL error"),
+    re.compile(r"\bORA-\d{5}\b", re.IGNORECASE),
+    re.compile(r"\bSQLSTATE\[[0-9A-Z]+\]", re.IGNORECASE),
     (r"pg_query\(\):", "PostgreSQL error"),
     (r"ActiveRecord::StatementInvalid", "Rails/ActiveRecord SQL error"),
 ]
@@ -815,13 +815,13 @@ _DATABASE_ERROR_PATTERNS = (
     re.compile(r"you have an error in your sql syntax", re.IGNORECASE),
     re.compile(r"warning\\s*:\\s*mysql_", re.IGNORECASE),
     re.compile(r"\\bSQLSTATE\\[[0-9A-Z]+\\]", re.IGNORECASE),
-    re.compile(r"\\b(?:postgresql|sqlite|microsoft sql server)\\b.{0,80}\\b(?:error|exception)\\b", re.IGNORECASE),
+    re.compile(r"\b(?:postgresql|sqlite|microsoft sql server)\b.{0,80}\b(?:error|exception)\b", re.IGNORECASE),
     re.compile(r"\\bORA-\\d{5}\\b", re.IGNORECASE),
 )
 
 _EXPOSED_SECRET_PATTERNS = (
-    re.compile(r"\\bAKIA[0-9A-Z]{16}\\b"),
-    re.compile(r"\\bgh[pousr]_[A-Za-z0-9_]{30,}\\b"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{30,}\b"),
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
 )
 
