@@ -54,6 +54,24 @@ class TestTargetValidation:
         result = scan("http://127.0.0.1", timeout=0, allow_private=True)
         assert result.error == "Timeout must be greater than zero."
 
+
+class TestRedirectSafety:
+    @resp_lib.activate
+    def test_does_not_follow_redirects(self):
+        target = "https://example.com"
+        redirected = "http://127.0.0.1/private"
+        resp_lib.add(
+            resp_lib.GET,
+            target,
+            status=302,
+            headers={"Location": redirected},
+        )
+        _mock_sensitive_paths(target)
+        result = scan(target)
+        assert result.status_code == 302
+        assert all(call.request.url != redirected for call in resp_lib.calls)
+
+
 # ---------------------------------------------------------------------------
 # Fixture helpers
 # ---------------------------------------------------------------------------
