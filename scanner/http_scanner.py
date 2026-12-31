@@ -963,8 +963,8 @@ def scan(
     if bearer_token is not None and (
         not isinstance(bearer_token, str)
         or not bearer_token.strip()
-        or "\\r" in bearer_token
-        or "\\n" in bearer_token
+        or "\r" in bearer_token
+        or "\n" in bearer_token
     ):
         result.error = "Bearer token must be a non-empty single-line string."
         return result
