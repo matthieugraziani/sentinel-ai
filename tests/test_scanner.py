@@ -901,7 +901,7 @@ class TestPinnedTransport:
             )
 
     def test_scan_session_does_not_trust_environment(self):
-            session = _build_scan_session(
+        session = _build_scan_session(
             "https://example.com", ["93.184.216.34"], {"User-Agent": "test"}
         )
         try:
@@ -921,8 +921,6 @@ class TestPinnedTransport:
     ],
 )
 def test_request_errors_do_not_leak_url_query_secrets(monkeypatch, exception):
-    from scanner.http_scanner import _build_scan_session
-
     secret = "request-error-secret"
 
     class FailingSession:
