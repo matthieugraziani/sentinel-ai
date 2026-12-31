@@ -3,9 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import re
-from urllib.parse import urlsplit, urlunsplit
-
 from scanner.http_scanner import ScanResult
+from scanner.report_safety import safe_report_url
 
 SARIF_VERSION = "2.1.0"
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -19,12 +18,6 @@ _LEVELS = {
 }
 
 
-def _safe_uri(url: str) -> str:
-    """Remove query strings and fragments to avoid exporting URL secrets."""
-    parts = urlsplit(url)
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
-
-
 def _rule_id(owasp_id: str, title: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48]
     category = re.sub(r"[^A-Za-z0-9]+", "-", owasp_id).strip("-")
@@ -35,7 +28,7 @@ def to_sarif(result: ScanResult) -> dict:
     """Convert a scan result into a SARIF 2.1.0 document."""
     rules: dict[str, dict] = {}
     results = []
-    safe_uri = _safe_uri(result.url)
+    safe_uri = safe_report_url(result.url)
 
     for finding in result.findings:
         rule_id = _rule_id(finding.owasp_id, finding.title)
