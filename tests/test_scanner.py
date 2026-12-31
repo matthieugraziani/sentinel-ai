@@ -641,7 +641,7 @@ class TestScanProfiles:
         assert result.error is None
         path_gets = [
             call for call in resp_lib.calls
-            if call.request.method == "GET" and call.request.url != "https://example.com"
+            if call.request.method == "GET" and call.request.url.rstrip("/") != "https://example.com"
         ]
         assert len(path_gets) == 2
 
