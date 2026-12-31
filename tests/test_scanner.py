@@ -901,9 +901,7 @@ class TestPinnedTransport:
             )
 
     def test_scan_session_does_not_trust_environment(self):
-        from scanner.http_scanner import _build_scan_session
-
-        session = _build_scan_session(
+            session = _build_scan_session(
             "https://example.com", ["93.184.216.34"], {"User-Agent": "test"}
         )
         try:
