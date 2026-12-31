@@ -65,4 +65,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: scan-report
-          path: |\n            demo-report.json\n            demo-report.sarif
+          path: |
+            demo-report.json
+            demo-report.sarif
