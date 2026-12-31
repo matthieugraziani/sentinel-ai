@@ -200,6 +200,11 @@ def main() -> None:
         metavar="ENV_VAR",
         help="Read an HTTP Bearer token from this environment variable; never pass the token as a CLI argument",
     )
+    parser.add_argument(
+        "--cookie-env",
+        metavar="ENV_VAR",
+        help="Read a session Cookie header from this environment variable (HTTPS targets only)",
+    )
     args = parser.parse_args()
 
     bearer_token = None
@@ -209,6 +214,16 @@ def main() -> None:
             parser.error(
                 f"Environment variable '{args.bearer_token_env}' is missing or empty."
             )
+
+    cookie_header = None
+    if args.cookie_env:
+        cookie_header = os.environ.get(args.cookie_env)
+        if not cookie_header:
+            parser.error(
+                f"Environment variable '{args.cookie_env}' is missing or empty."
+            )
+    if bearer_token is not None and cookie_header is not None:
+        parser.error("Choose either --bearer-token-env or --cookie-env, not both.")
 
     _banner()
     print(f"  Scanning {_c(args.url, _C['cyan'])} …\n")
@@ -220,6 +235,7 @@ def main() -> None:
         profile=args.profile,
         max_path_probes=args.max_path_probes,
         bearer_token=bearer_token,
+        cookie_header=cookie_header,
     )
     report = build_report(result)
     analysis = None if args.no_ai else analyse(result, report)
