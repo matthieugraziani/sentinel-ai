@@ -78,3 +78,23 @@ def test_html_report_redacts_query_and_fragment_secrets():
     assert "html-secret" not in document
     assert "private" not in document
     assert "#section" not in document
+
+
+def test_html_report_redacts_credentials_in_untrusted_fields():
+    result = ScanResult(url="https://example.com")
+    result.error = "Authorization: Bearer html-bearer-secret"
+    result.findings.append(
+        Finding(
+            "A05:2021",
+            "Finding",
+            "high",
+            "Request failed https://example.com/path?token=html-url-secret",
+            evidence="Cookie: sessionid=html-cookie-secret",
+        )
+    )
+
+    document = render_html(result, build_report(result))
+
+    for secret in ("html-bearer-secret", "html-url-secret", "html-cookie-secret"):
+        assert secret not in document
+    assert "[REDACTED]" in document
