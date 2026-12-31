@@ -61,7 +61,7 @@ $ python cli/run.py https://target.com
 | **OWASP mapping** | Every finding tagged with its Top-10 (2021) category |
 | **Risk scoring** | Weighted 0–100 score + letter grade (A–F) |
 | **AI analysis** | Attack narrative, top priority, remediation plan (mock or Claude) |
-| **JSON output** | Machine-readable reports via `--output report.json` |
+| **JSON output** | Machine-readable reports via `--output report.json` |\n| **SARIF output** | SARIF 2.1.0 reports for GitHub Code Scanning via `--sarif report.sarif` |
 | **CI-ready** | GitHub Actions workflow included |
 
 ---
@@ -99,7 +99,7 @@ python cli/run.py https://example.com
 ## CLI reference
 
 ```
-usage: sentinelai [-h] [--output FILE] [--no-ai] [--allow-private] [--timeout N] url
+usage: sentinelai [-h] [--output FILE] [--sarif FILE] [--no-ai] [--allow-private] [--timeout N] url
 
 positional arguments:
   url             Target URL to scan (e.g. https://example.com)
