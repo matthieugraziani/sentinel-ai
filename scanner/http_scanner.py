@@ -1047,8 +1047,7 @@ def scan(
 
     if profile not in {"passive", "standard"}:
         result.error = "Profile must be either 'passive' or 'standard'."
-        session.close()
-    return result
+        return result
     if not isinstance(max_path_probes, int) or not 0 <= max_path_probes <= len(SENSITIVE_PATHS):
         result.error = f"max_path_probes must be between 0 and {len(SENSITIVE_PATHS)}."
         return result
@@ -1165,4 +1164,5 @@ def scan(
     except requests.exceptions.RequestException as exc:
         result.error = f"Request error: {exc}"
 
+    session.close()
     return result
