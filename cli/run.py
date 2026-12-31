@@ -64,7 +64,7 @@ def _banner() -> None:
   ╚════██║██╔══╝  ██║╚██╗██║   ██║   ██║██║╚██╗██║██╔══╝  ██║     ██╔══██║██║
   ███████║███████╗██║ ╚████║   ██║   ██║██║ ╚████║███████╗███████╗██║  ██║██║
   ╚══════╝╚══════╝╚═╝  ╚═══╝   ╚═╝   ╚═╝╚═╝  ╚═══╝╚══════╝╚══════╝╚═╝  ╚═╝╚═╝
-{_C['reset']}{_C['grey']}  AI-powered OWASP vulnerability scanner  •  github.com/matthieugraziani/sentinelai{_C['reset']}
+{_C['reset']}{_C['grey']}  AI-powered OWASP vulnerability scanner  •  github.com/matthieugraziani/sentinel-ai{_C['reset']}
 """)
 
 
@@ -176,13 +176,18 @@ def main() -> None:
     parser.add_argument("url", help="Target URL to scan (e.g. https://example.com)")
     parser.add_argument("--output", "-o", metavar="FILE", help="Save JSON report to FILE")
     parser.add_argument("--no-ai", action="store_true", help="Skip AI analysis step")
+    parser.add_argument(
+        "--allow-private",
+        action="store_true",
+        help="Allow private/local targets (only for systems you own or are authorized to test)",
+    )
     parser.add_argument("--timeout", type=int, default=10, help="HTTP timeout in seconds (default: 10)")
     args = parser.parse_args()
 
     _banner()
     print(f"  Scanning {_c(args.url, _C['cyan'])} …\n")
 
-    result = scan(args.url, timeout=args.timeout)
+    result = scan(args.url, timeout=args.timeout, allow_private=args.allow_private)
     report = build_report(result)
     analysis = None if args.no_ai else analyse(result, report)
 
