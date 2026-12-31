@@ -103,7 +103,7 @@ def _print_finding(f, index: int) -> None:
 
 def _print_report(result, report, analysis=None) -> None:
     _section("SCAN RESULTS")
-    print(f"  URL          {_C['cyan']}{result.url}{_C['reset']}")
+    print(f"  URL          {_C['cyan']}{safe_report_url(result.url)}{_C['reset']}")
     print(f"  Status       {result.status_code or _c('error', _C['red'])}")
     if result.response_time_ms:
         print(f"  Response     {result.response_time_ms} ms")
@@ -242,7 +242,7 @@ def main() -> None:
         parser.error("Choose either --bearer-token-env or --cookie-env, not both.")
 
     _banner()
-    print(f"  Scanning {_c(args.url, _C['cyan'])} …\n")
+    print(f"  Scanning {_c(safe_report_url(args.url), _C['cyan'])} …\n")
 
     result = scan(
         args.url,
