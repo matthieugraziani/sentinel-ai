@@ -1,18 +1,32 @@
 """
 Tests for scanner.http_scanner and scanner.owasp_scorer.
-All HTTP calls are mocked — no real network required.
+Network and TLS checks are isolated; HTTP responses are mocked for deterministic tests.
 """
 from __future__ import annotations
 
+import socket
 import sys
 from pathlib import Path
 
+import pytest
 import responses as resp_lib  # type: ignore[import]
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scanner.http_scanner import Finding, scan
 from scanner.owasp_scorer import build_report
+
+
+@pytest.fixture(autouse=True)
+def isolate_network_checks(monkeypatch):
+    """Keep the test suite deterministic and prevent real outbound connections."""
+    def fake_getaddrinfo(host, port, *args, **kwargs):
+        if host.endswith(".invalid"):
+            raise socket.gaierror("name or service not known")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    monkeypatch.setattr("scanner.http_scanner.socket.getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr("scanner.http_scanner._check_tls_certificate", lambda url: [])
 
 
 class TestTargetValidation:
