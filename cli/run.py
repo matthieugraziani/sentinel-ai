@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -194,7 +195,20 @@ def main() -> None:
         "--max-path-probes", type=int, default=10, metavar="N",
         help="Maximum sensitive-path GET probes in standard profile (0-10; default: 10)",
     )
+    parser.add_argument(
+        "--bearer-token-env",
+        metavar="ENV_VAR",
+        help="Read an HTTP Bearer token from this environment variable; never pass the token as a CLI argument",
+    )
     args = parser.parse_args()
+
+    bearer_token = None
+    if args.bearer_token_env:
+        bearer_token = os.environ.get(args.bearer_token_env)
+        if not bearer_token:
+            parser.error(
+                f"Environment variable '{args.bearer_token_env}' is missing or empty."
+            )
 
     _banner()
     print(f"  Scanning {_c(args.url, _C['cyan'])} …\n")
@@ -205,6 +219,7 @@ def main() -> None:
         allow_private=args.allow_private,
         profile=args.profile,
         max_path_probes=args.max_path_probes,
+        bearer_token=bearer_token,
     )
     report = build_report(result)
     analysis = None if args.no_ai else analyse(result, report)

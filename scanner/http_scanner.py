@@ -520,9 +520,13 @@ def _check_cache_control(headers: dict) -> list[Finding]:
 # 7. HTTP methods
 # ---------------------------------------------------------------------------
 
-def _check_http_methods(url: str, timeout: int) -> list[Finding]:
+def _check_http_methods(
+    url: str, timeout: int, request_headers: dict[str, str] | None = None
+) -> list[Finding]:
     findings = []
     headers_ua = {"User-Agent": "SentinelAI/1.0"}
+    if request_headers:
+        headers_ua.update(request_headers)
     try:
         r = requests.options(url, timeout=timeout, headers=headers_ua, allow_redirects=False)
         allow = r.headers.get("Allow", "")
@@ -727,13 +731,18 @@ SENSITIVE_PATHS = [
 
 
 def _check_sensitive_paths(
-    base_url: str, timeout: int, limit: int = len(SENSITIVE_PATHS)
+    base_url: str,
+    timeout: int,
+    limit: int = len(SENSITIVE_PATHS),
+    request_headers: dict[str, str] | None = None,
 ) -> list[Finding]:
     parsed = urlparse(base_url)
     base = f"{parsed.scheme}://{parsed.netloc}"
     findings = []
     session = requests.Session()
     session.headers["User-Agent"] = "SentinelAI/1.0"
+    if request_headers:
+        session.headers.update(request_headers)
     for path, owasp_id, severity, title, description, remediation in SENSITIVE_PATHS[:limit]:
         try:
             r = session.get(base + path, timeout=timeout, allow_redirects=False)
@@ -926,6 +935,7 @@ def scan(
     allow_private: bool = False,
     profile: str = "standard",
     max_path_probes: int = 10,
+    bearer_token: str | None = None,
 ) -> ScanResult:
     """
     Perform a passive HTTP security scan against *url*.
@@ -949,6 +959,20 @@ def scan(
     if timeout <= 0:
         result.error = "Timeout must be greater than zero."
         return result
+    if bearer_token is not None and (
+        not isinstance(bearer_token, str)
+        or not bearer_token.strip()
+        or "\\r" in bearer_token
+        or "\\n" in bearer_token
+    ):
+        result.error = "Bearer token must be a non-empty single-line string."
+        return result
+
+    request_headers = {
+        "User-Agent": "SentinelAI/1.0 (+https://github.com/matthieugraziani/sentinel-ai)"
+    }
+    if bearer_token is not None:
+        request_headers["Authorization"] = f"Bearer {bearer_token.strip()}"
 
     # URL-level checks (no network needed)
     result.findings += _check_sensitive_url_params(url)
@@ -962,7 +986,7 @@ def scan(
             url,
             timeout=timeout,
             allow_redirects=False,
-            headers={"User-Agent": "SentinelAI/1.0 (+https://github.com/matthieugraziani/sentinel-ai)"},
+            headers=request_headers,
         )
         result.response_time_ms = round((time.perf_counter() - t0) * 1000, 1)
         result.status_code = resp.status_code
@@ -990,8 +1014,10 @@ def scan(
 
         # Optional follow-up requests are bounded and disabled in passive mode.
         if profile == "standard":
-            result.findings += _check_http_methods(url, timeout)
-            result.findings += _check_sensitive_paths(url, timeout, limit=max_path_probes)
+            result.findings += _check_http_methods(url, timeout, request_headers=request_headers)
+            result.findings += _check_sensitive_paths(
+                url, timeout, limit=max_path_probes, request_headers=request_headers
+            )
 
     except SSLError as exc:
         result.error = f"SSL error: {exc}"
