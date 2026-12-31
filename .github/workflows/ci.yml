@@ -67,4 +67,5 @@ jobs:
           name: scan-report
           path: |
             demo-report.json
-            demo-report.sarif\n            demo-report.html
+            demo-report.sarif
+            demo-report.html
