@@ -20,7 +20,7 @@ sentinelai = "cli.run:main"
 
 [project.urls]
 Homepage = "https://github.com/matthieugraziani/sentinel-ai"
-Issues = "https://github.com/matthieugraziani/sentinelai/issues"
+Issues = "https://github.com/matthieugraziani/sentinel-ai/issues"
 
 [tool.ruff]
 line-length = 100

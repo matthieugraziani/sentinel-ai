@@ -194,11 +194,11 @@ _STACK_PATTERNS = [
     (r"at\s+\w+\.\w+\([^)]+\.(?:java|cs|py|rb|php)\:\d+\)", "Java/C#/Python stack trace"),
     (r"Traceback \(most recent call last\)", "Python traceback"),
     (r"Fatal error:.*on line \d+", "PHP fatal error"),
-    (r"Warning:.*on line \d+", "PHP warning"),
+    (r"warning\s*:\s*mysql_", "MySQL warning"),
     (r"Microsoft OLE DB Provider", "MSSQL OLE DB error"),
     (r"You have an error in your SQL syntax", "MySQL syntax error (SQL injection signal)"),
-    (r"ORA-\d{5}:", "Oracle DB error"),
-    (r"SQLSTATE\[", "PDO/SQL error"),
+    (r"\bORA-\d{5}\b", "Oracle database error"),
+    (r"\bSQLSTATE\[[0-9A-Z]+\]", "SQLSTATE database error"),
     (r"pg_query\(\):", "PostgreSQL error"),
     (r"ActiveRecord::StatementInvalid", "Rails/ActiveRecord SQL error"),
 ]
@@ -806,6 +806,81 @@ def _check_csp_quality(headers: dict) -> list[Finding]:
     return findings
 
 
+
+# ---------------------------------------------------------------------------
+# 13. Error and secret disclosure
+# ---------------------------------------------------------------------------
+
+_DATABASE_ERROR_PATTERNS = (
+    re.compile(r"you have an error in your sql syntax", re.IGNORECASE),
+    re.compile(r"warning\s*:\s*mysql_", re.IGNORECASE),
+    re.compile(r"\bSQLSTATE\[[0-9A-Z]+\]", re.IGNORECASE),
+    re.compile(r"\b(?:postgresql|sqlite|microsoft sql server)\b.{0,80}\b(?:error|exception)\b", re.IGNORECASE),
+    re.compile(r"\bORA-\d{5}\b", re.IGNORECASE),
+)
+
+_EXPOSED_SECRET_PATTERNS = (
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{30,}\b"),
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+)
+
+
+def _check_error_and_secret_disclosure(body: str) -> list[Finding]:
+    """Detect common database error messages and high-confidence secret markers.
+
+    Evidence deliberately excludes matched secret material so reports cannot
+    become a secondary source of credential leakage.
+    """
+    if not body:
+        return []
+
+    findings: list[Finding] = []
+    if any(pattern.search(body) for pattern in _DATABASE_ERROR_PATTERNS):
+        findings.append(Finding(
+            owasp_id="A05:2021",
+            title="Database error details exposed",
+            severity="medium",
+            description=(
+                "The response contains a database-specific error signature. "
+                "Detailed errors can disclose database technology and query context."
+            ),
+            evidence="A database error signature was detected; response content redacted.",
+            remediation=(
+                "Return generic client-facing errors and keep detailed database exceptions "
+                "in access-controlled server logs."
+            ),
+        ))
+
+    secret_types = [
+        label
+        for label, pattern in (
+            ("AWS access key", _EXPOSED_SECRET_PATTERNS[0]),
+            ("GitHub token", _EXPOSED_SECRET_PATTERNS[1]),
+            ("Private key", _EXPOSED_SECRET_PATTERNS[2]),
+        )
+        if pattern.search(body)
+    ]
+    if secret_types:
+        severity = "critical" if "Private key" in secret_types else "high"
+        findings.append(Finding(
+            owasp_id="A02:2021",
+            title="Potential secret material exposed in response",
+            severity=severity,
+            description=(
+                "The response contains a high-confidence credential or private-key marker. "
+                "The scanner never includes the matched secret in report evidence."
+            ),
+            evidence="Detected marker(s): " + ", ".join(secret_types) + "; values redacted.",
+            remediation=(
+                "Remove the exposed material, revoke or rotate affected credentials, "
+                "review access logs, and prevent secrets from entering public responses."
+            ),
+        ))
+
+    return findings
+
+
 # ---------------------------------------------------------------------------
 # Public scanner function
 # ---------------------------------------------------------------------------
@@ -861,6 +936,7 @@ def scan(url: str, timeout: int = 10, allow_private: bool = False) -> ScanResult
 
         # Body checks
         result.findings += _check_html_body(body, url)
+        result.findings += _check_error_and_secret_disclosure(body)
         result.findings += _check_mixed_content(body, url)
 
         # Active follow-up requests
