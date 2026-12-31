@@ -59,3 +59,22 @@ def test_sarif_removes_userinfo_query_and_fragment():
     assert "password" not in str(document)
     assert "sarif-secret" not in str(document)
     assert "#section" not in str(document)
+
+
+def test_sarif_redacts_credentials_in_finding_text():
+    result = ScanResult(url="https://example.com")
+    result.findings.append(
+        Finding(
+            "A05:2021",
+            "Finding",
+            "high",
+            "Authorization: Bearer sarif-bearer-secret",
+            evidence="Cookie: sessionid=sarif-cookie-secret",
+            remediation="Use API key=sarif-api-secret",
+        )
+    )
+
+    document = str(to_sarif(result))
+
+    for secret in ("sarif-bearer-secret", "sarif-cookie-secret", "sarif-api-secret"):
+        assert secret not in document

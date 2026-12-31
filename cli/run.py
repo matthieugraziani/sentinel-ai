@@ -22,7 +22,7 @@ from ai.analyser import analyse
 from scanner.html_report import render_html
 from scanner.http_scanner import scan
 from scanner.owasp_scorer import SEVERITY_ORDER, build_report
-from scanner.report_safety import safe_report_url
+from scanner.report_safety import safe_report_url, sanitize_report_data, sanitize_report_text
 from scanner.sarif import to_sarif
 
 # ANSI colours
@@ -56,7 +56,7 @@ GRADE_COLOR = {
 
 
 def _c(text: str, color: str) -> str:
-    return f"{color}{text}{_C['reset']}"
+    return f"{color}{sanitize_report_text(text)}{_C['reset']}"
 
 def _has_failure_severity(findings, threshold: str | None) -> bool:
     """Return whether findings meet or exceed a CI failure threshold."""
@@ -92,12 +92,12 @@ def _section(title: str) -> None:
 def _print_finding(f, index: int) -> None:
     color = SEV_COLOR.get(f.severity, _C["white"])
     sev_label = f.severity.upper().ljust(8)
-    print(f"  {_C['grey']}{index:02d}{_C['reset']}  {color}[{sev_label}]{_C['reset']}  {_C['bold']}{f.title}{_C['reset']}")
-    print(f"       {_C['grey']}{f.owasp_id}  —  {f.description}{_C['reset']}")
+    print(f"  {_C['grey']}{index:02d}{_C['reset']}  {color}[{sev_label}]{_C['reset']}  {_C['bold']}{sanitize_report_text(f.title)}{_C['reset']}")
+    print(f"       {_C['grey']}{sanitize_report_text(f.owasp_id)}  —  {sanitize_report_text(f.description)}{_C['reset']}")
     if f.evidence:
-        print(f"       {_C['yellow']}Evidence:{_C['reset']} {f.evidence}")
+        print(f"       {_C['yellow']}Evidence:{_C['reset']} {sanitize_report_text(f.evidence)}")
     if f.remediation:
-        print(f"       {_C['green']}Fix:{_C['reset']} {f.remediation}")
+        print(f"       {_C['green']}Fix:{_C['reset']} {sanitize_report_text(f.remediation)}")
     print()
 
 
@@ -108,18 +108,18 @@ def _print_report(result, report, analysis=None) -> None:
     if result.response_time_ms:
         print(f"  Response     {result.response_time_ms} ms")
     if result.server:
-        print(f"  Server       {result.server}")
+        print(f"  Server       {sanitize_report_text(result.server)}")
     if result.error:
-        print(f"  {_c('ERROR', _C['red'])}      {result.error}")
+        print(f"  {_c('ERROR', _C['red'])}      {sanitize_report_text(result.error)}")
 
     grade_col = GRADE_COLOR.get(report.grade, _C["white"])
     print(f"\n  Risk Score   {_c(str(report.score), grade_col)}/100   Grade: {_c(report.grade, grade_col)}")
-    print(f"  Summary      {report.summary}")
+    print(f"  Summary      {sanitize_report_text(report.summary)}")
 
     if report.owasp_categories:
         print("\n  OWASP Top-10 coverage:")
         for cat in report.owasp_categories:
-            print(f"    {_C['grey']}▸{_C['reset']} {cat}")
+            print(f"    {_C['grey']}▸{_C['reset']} {sanitize_report_text(cat)}")
 
     if result.findings:
         _section(f"FINDINGS  ({len(result.findings)} total)")
@@ -132,16 +132,16 @@ def _print_report(result, report, analysis=None) -> None:
 
     if analysis:
         _section("AI ANALYSIS")
-        src_label = _c(f"[source: {analysis.source}]", _C["grey"])
+        src_label = _c(f"[source: {sanitize_report_text(analysis.source)}]", _C["grey"])
         print(f"  {_C['bold']}Executive Summary{_C['reset']}  {src_label}")
-        print(f"  {analysis.executive_summary}\n")
+        print(f"  {sanitize_report_text(analysis.executive_summary)}\n")
         print(f"  {_C['bold']}Top Priority{_C['reset']}")
         print(f"  {_c(analysis.top_priority, _C['red'])}\n")
         print(f"  {_C['bold']}Attack Narrative{_C['reset']}")
-        print(f"  {analysis.attack_narrative}\n")
+        print(f"  {sanitize_report_text(analysis.attack_narrative)}\n")
         print(f"  {_C['bold']}Remediation Plan{_C['reset']}")
         for step in analysis.remediation_plan:
-            print(f"  {_C['green']}▸{_C['reset']} {step}")
+            print(f"  {_C['green']}▸{_C['reset']} {sanitize_report_text(step)}")
 
     print()
 
@@ -180,7 +180,7 @@ def _to_dict(result, report, analysis=None) -> dict:
             "confidence": analysis.confidence,
             "source": analysis.source,
         }
-    return data
+    return sanitize_report_data(data)
 
 
 def main() -> None:

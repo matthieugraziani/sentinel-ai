@@ -6,14 +6,14 @@ from typing import Any
 
 from scanner.http_scanner import ScanResult
 from scanner.owasp_scorer import RiskReport
-from scanner.report_safety import safe_report_url
+from scanner.report_safety import safe_report_url, sanitize_report_text
 
 _SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
 
 
 def _e(value: Any) -> str:
     """HTML-escape untrusted report data."""
-    return escape(str(value if value is not None else ""), quote=True)
+    return escape(sanitize_report_text(value), quote=True)
 
 
 def render_html(result: ScanResult, report: RiskReport, analysis: Any = None) -> str:
