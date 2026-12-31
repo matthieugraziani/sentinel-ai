@@ -35,3 +35,20 @@ def test_json_report_redacts_query_and_fragment_secrets():
     assert data["url"] == "https://example.com/path"
     assert "json-secret" not in str(data)
     assert "fragment" not in str(data)
+
+
+
+def test_console_report_redacts_query_and_fragment_secrets(capsys):
+    from cli.run import _print_report
+
+    result = ScanResult(
+        url="https://example.com/path?access_token=console-secret#private-fragment",
+        status_code=200,
+    )
+
+    _print_report(result, build_report(result))
+    output = capsys.readouterr().out
+
+    assert "https://example.com/path" in output
+    assert "console-secret" not in output
+    assert "private-fragment" not in output
