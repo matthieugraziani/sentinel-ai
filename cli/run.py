@@ -273,7 +273,7 @@ def main() -> None:
         print(f"  {_c('✓', _C['green'])} HTML report saved to {path}\n")
 
     if _has_failure_severity(result.findings, args.fail_on):
-        print(f"  {_c('CI severity gate triggered: ' + args.fail_on, _C['red'])}\\n")
+        print(f"  {_c('CI severity gate triggered: ' + args.fail_on, _C['red'])}\n")
         sys.exit(1)
     sys.exit(1 if result.error else 0)
 
