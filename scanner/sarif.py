@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+
 from scanner.http_scanner import ScanResult
 from scanner.report_safety import safe_report_url
 
