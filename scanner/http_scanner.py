@@ -936,6 +936,7 @@ def scan(
     profile: str = "standard",
     max_path_probes: int = 10,
     bearer_token: str | None = None,
+    cookie_header: str | None = None,
 ) -> ScanResult:
     """
     Perform a passive HTTP security scan against *url*.
@@ -962,10 +963,25 @@ def scan(
     if bearer_token is not None and (
         not isinstance(bearer_token, str)
         or not bearer_token.strip()
-        or "\\r" in bearer_token
-        or "\\n" in bearer_token
+        or "\r" in bearer_token
+        or "\n" in bearer_token
     ):
         result.error = "Bearer token must be a non-empty single-line string."
+        return result
+
+    if cookie_header is not None and (
+        not isinstance(cookie_header, str)
+        or not cookie_header.strip()
+        or "\r" in cookie_header
+        or "\n" in cookie_header
+    ):
+        result.error = "Cookie header must be a non-empty single-line string."
+        return result
+    if bearer_token is not None and cookie_header is not None:
+        result.error = "Choose either Bearer authentication or Cookie authentication, not both."
+        return result
+    if cookie_header is not None and urlparse(url).scheme != "https":
+        result.error = "Cookie authentication requires an HTTPS target."
         return result
 
     request_headers = {
@@ -973,6 +989,8 @@ def scan(
     }
     if bearer_token is not None:
         request_headers["Authorization"] = f"Bearer {bearer_token.strip()}"
+    if cookie_header is not None:
+        request_headers["Cookie"] = cookie_header.strip()
 
     # URL-level checks (no network needed)
     result.findings += _check_sensitive_url_params(url)

@@ -704,7 +704,80 @@ class TestBearerAuthentication:
 
     def test_rejects_empty_or_multiline_bearer_token(self):
         empty = scan("https://example.com", bearer_token=" ")
-        multiline = scan("https://example.com", bearer_token="secret\\nforged")
+        multiline = scan("https://example.com", bearer_token="secret\nforged")
 
         assert empty.error == "Bearer token must be a non-empty single-line string."
         assert multiline.error == "Bearer token must be a non-empty single-line string."
+
+
+class TestCookieAuthentication:
+    @resp_lib.activate
+    def test_cookie_header_is_sent_to_initial_request_without_leaking(self):
+        cookie = "sessionid=fixture-secret"
+        resp_lib.add(
+            resp_lib.GET,
+            "https://example.com",
+            headers=_secure_headers(),
+            body="<html>ok</html>",
+            status=200,
+        )
+
+        result = scan(
+            "https://example.com",
+            profile="passive",
+            cookie_header=cookie,
+        )
+
+        assert result.error is None
+        assert resp_lib.calls[0].request.headers["Cookie"] == cookie
+        assert cookie not in repr(result)
+        assert cookie not in " ".join(f.evidence for f in result.findings)
+
+    @resp_lib.activate
+    def test_cookie_header_is_sent_to_follow_up_requests(self):
+        cookie = "sessionid=fixture-secret"
+        resp_lib.add(
+            resp_lib.GET,
+            "https://example.com",
+            headers=_secure_headers(),
+            body="<html>ok</html>",
+            status=200,
+        )
+        _mock_sensitive_paths()
+
+        result = scan("https://example.com", cookie_header=cookie)
+
+        assert result.error is None
+        assert resp_lib.calls
+        assert all(
+            call.request.headers.get("Cookie") == cookie
+            for call in resp_lib.calls
+        )
+        assert cookie not in repr(result)
+
+    def test_rejects_cookie_authentication_over_http(self):
+        result = scan(
+            "http://example.com",
+            allow_private=True,
+            cookie_header="sessionid=secret",
+        )
+
+        assert result.error == "Cookie authentication requires an HTTPS target."
+
+    def test_rejects_empty_or_multiline_cookie_header(self):
+        empty = scan("https://example.com", cookie_header=" ")
+        multiline = scan("https://example.com", cookie_header="sessionid=x\nforged=y")
+
+        assert empty.error == "Cookie header must be a non-empty single-line string."
+        assert multiline.error == "Cookie header must be a non-empty single-line string."
+
+    def test_rejects_multiple_authentication_methods(self):
+        result = scan(
+            "https://example.com",
+            bearer_token="bearer-secret",
+            cookie_header="sessionid=cookie-secret",
+        )
+
+        assert result.error == (
+            "Choose either Bearer authentication or Cookie authentication, not both."
+        )
