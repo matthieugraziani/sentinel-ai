@@ -65,6 +65,7 @@ $ python cli/run.py https://target.com
 | **SARIF output** | SARIF 2.1.0 reports for GitHub Code Scanning via `--sarif report.sarif` |
 | **HTML report** | Standalone interactive report with severity filters, search, OWASP categories and optional AI analysis via `--html report.html` |
 | **Scan profiles** | `passive` disables follow-up probes; `standard` enables bounded OPTIONS/TRACE and sensitive-path checks |
+| **Authenticated scans** | Optional HTTP Bearer token loaded from an environment variable; never placed in CLI arguments or reports |
 | **Request budget** | Limit sensitive-path GET probes per run with `--max-path-probes` (0-10) |
 | **Regression benchmark** | Offline fixture corpus for detection coverage and false-positive checks; no network access required |
 | **Docker** | Minimal Python 3.12 image, non-root runtime, optional Claude dependency |
@@ -103,6 +104,13 @@ python cli/run.py https://example.com --profile passive --no-ai
 # Standard profile with at most 3 sensitive-path GET probes
 python cli/run.py https://example.com --profile standard --max-path-probes 3 --no-ai
 
+# Optional authenticated scan: enter the token without echoing it to the terminal
+read -s -p "Bearer token: " SENTINELAI_BEARER_TOKEN
+export SENTINELAI_BEARER_TOKEN
+echo
+python cli/run.py https://example.com --bearer-token-env SENTINELAI_BEARER_TOKEN --no-ai
+unset SENTINELAI_BEARER_TOKEN
+
 # Run the offline regression benchmark (no network requests)
 python benchmarks/run_benchmark.py
 
@@ -114,6 +122,9 @@ docker run --rm -v "$(pwd)/reports:/reports" sentinelai https://example.com --no
 # Optional: build with Claude integration support
 docker build --build-arg INSTALL_AI=true -t sentinelai:ai .
 docker run --rm -e ANTHROPIC_API_KEY -v "$(pwd)/reports:/reports" sentinelai https://example.com --html /reports/report.html
+
+# Authenticated Docker scan (provide the token through the host environment)
+docker run --rm -e SENTINELAI_BEARER_TOKEN -v "$(pwd)/reports:/reports" sentinelai https://example.com --bearer-token-env SENTINELAI_BEARER_TOKEN --no-ai --html /reports/authenticated-report.html
 ```
 
 ### Enable real AI analysis (optional)
@@ -129,7 +140,7 @@ python cli/run.py https://example.com
 ## CLI reference
 
 ```
-usage: sentinelai [-h] [--output FILE] [--sarif FILE] [--html FILE] [--no-ai] [--allow-private] [--timeout N] [--profile {passive,standard}] [--max-path-probes N] url
+usage: sentinelai [-h] [--output FILE] [--sarif FILE] [--html FILE] [--no-ai] [--allow-private] [--timeout N] [--profile {passive,standard}] [--max-path-probes N] [--bearer-token-env ENV_VAR] url
 
 positional arguments:
   url             Target URL to scan (e.g. https://example.com)
@@ -142,6 +153,7 @@ options:
   --timeout N     HTTP timeout in seconds (default: 10)
   --profile       passive disables follow-up probes; standard enables them (default)
   --max-path-probes N  Maximum sensitive-path GET probes in standard profile (0-10)
+  --bearer-token-env ENV_VAR  Read Bearer token from environment variable
   --allow-private Allow private/local targets (authorized testing only)
 ```
 
@@ -237,7 +249,7 @@ ruff check .
 
 - [x] HTML report output
 - [x] Configurable scan profiles and per-run path-probe budgets
-- [ ] Authenticated scan profiles for authorized test environments
+- [x] Optional Bearer authentication from environment variables for authorized test environments
 - [x] Reproducible offline benchmark corpus and regression fixtures
 - [x] Docker image with non-root runtime and CI build validation
 
@@ -245,7 +257,7 @@ ruff check .
 
 ## Ethical use
 
-SentinelAI supports two scan profiles. `passive` performs the initial target GET and analyzes its response without OPTIONS, TRACE, or sensitive-path follow-up requests. `standard` (the default, preserving previous behavior) also performs up to two HTTP-method checks and up to 10 sensitive-path GET probes; use `--max-path-probes 0-10` to reduce that path-probe budget. All probes are non-destructive and redirects are not followed. It does not exploit vulnerabilities. By default, targets resolving to private, loopback, link-local, or otherwise non-public IP addresses are rejected, and HTTP redirects are not followed. Use `--allow-private` only when testing systems you own or are explicitly authorized to assess. The IP check is defense in depth and does not fully prevent DNS-rebinding or compromised-resolver scenarios; use network egress controls in untrusted environments. Only scan targets you own or have explicit permission to test. Unauthorized scanning may violate applicable law.
+SentinelAI supports two scan profiles. `passive` performs the initial target GET and analyzes its response without OPTIONS, TRACE, or sensitive-path follow-up requests. `standard` (the default, preserving previous behavior) also performs up to two HTTP-method checks and up to 10 sensitive-path GET probes; use `--max-path-probes 0-10` to reduce that path-probe budget. All probes are non-destructive and redirects are not followed. Optional Bearer authentication is read from an environment variable and sent only to the exact target origin; the token is not written to reports. Do not use shared or production credentials, and use a dedicated least-privilege test account. It does not exploit vulnerabilities. By default, targets resolving to private, loopback, link-local, or otherwise non-public IP addresses are rejected, and HTTP redirects are not followed. Use `--allow-private` only when testing systems you own or are explicitly authorized to assess. The IP check is defense in depth and does not fully prevent DNS-rebinding or compromised-resolver scenarios; use network egress controls in untrusted environments. Only scan targets you own or have explicit permission to test. Unauthorized scanning may violate applicable law.
 
 ---
 
