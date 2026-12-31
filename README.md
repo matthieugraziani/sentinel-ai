@@ -67,6 +67,7 @@ $ python cli/run.py https://target.com
 | **Scan profiles** | `passive` disables follow-up probes; `standard` enables bounded OPTIONS/TRACE and sensitive-path checks |
 | **Authenticated scans** | Optional Bearer token or session cookie loaded from an environment variable; never placed in CLI arguments or reports |
 | **Request budget** | Limit sensitive-path GET probes per run with `--max-path-probes` (0-10) |
+| **Response size protection** | Stream and analyze at most 2 MiB of decompressed response content per primary request to bound memory use |
 | **Regression benchmark** | Offline fixture corpus for detection coverage and false-positive checks; no network access required |
 | **CI severity gate** | `--fail-on critical|high|medium|low|info` returns exit code 1 when findings meet the selected threshold |
 | **Docker** | Minimal Python 3.12 image, non-root runtime, optional Claude dependency |
